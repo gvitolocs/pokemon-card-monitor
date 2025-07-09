@@ -43,10 +43,15 @@ def test_games():
         games = response.json()
         print(f"✅ Trovati {len(games)} giochi:")
         
-        for game in games:
-            if game.get('name') == 'Pokemon':
-                print(f"🎴 Pokemon (ID: {game.get('id')}) - {game.get('display_name')}")
-                return game.get('id')
+        # Gestisci sia lista che dizionario
+        if isinstance(games, list):
+            for game in games:
+                if game.get('name') == 'Pokemon':
+                    print(f"🎴 Pokemon (ID: {game.get('id')}) - {game.get('display_name')}")
+                    return game.get('id')
+        else:
+            print(f"🎴 {games.get('name', 'Unknown')} (ID: {games.get('id')})")
+            return games.get('id')
         
         return None
         
