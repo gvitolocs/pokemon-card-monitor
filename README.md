@@ -8,7 +8,7 @@ Un sistema di monitoraggio prezzi per carte Pokémon che utilizza le API di Card
 - 📊 Tracciamento prezzi minimi
 - 🔔 Notifiche Telegram/Email
 - 💰 Completamente gratuito
-- 🚀 Deploy automatico su Railway
+- 🚀 Deploy automatico su Render
 
 ## Stack Tecnologico
 
@@ -34,12 +34,27 @@ Un sistema di monitoraggio prezzi per carte Pokémon che utilizza le API di Card
    ```
 4. Apri http://localhost:8000/docs per l'API documentation
 
-## Deploy su Railway
+## Deploy su Render
 
 1. Fork questo repository
-2. Connetti Railway al tuo fork
-3. Configura le variabili d'ambiente
-4. Deploy automatico!
+2. Vai su [Render.com](https://render.com) e registrati
+3. Crea un nuovo "Web Service"
+4. Connetti il tuo repository GitHub
+5. Configura le variabili d'ambiente
+6. Deploy automatico!
+
+**Nota**: Render ha un limite di 15 minuti di inattività. Per mantenere l'app attiva 24/7, usa [UptimeRobot](https://uptimerobot.com) per pingare l'endpoint `/health` ogni 5 minuti.
+
+### Setup UptimeRobot (Gratuito)
+
+1. Vai su [uptimerobot.com](https://uptimerobot.com) e registrati
+2. Clicca "Add New Monitor"
+3. Configura:
+   - **Monitor Type**: HTTP(s)
+   - **URL**: `https://tuo-app.onrender.com/health`
+   - **Monitoring Interval**: 5 minutes
+   - **Name**: Pokemon Card Monitor
+4. Salva e l'app rimarrà attiva 24/7!
 
 ## Configurazione
 
