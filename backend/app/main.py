@@ -1,0 +1,113 @@
+import logging
+import os
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+import sys
+
+# Aggiungi il path del backend al sys.path
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+
+from config import settings
+from app.api.routes import router
+from app.services.monitor_service import MonitorService
+from app.services.notification_service import NotificationService
+
+# Configurazione logging
+logging.basicConfig(
+    level=getattr(logging, settings.LOG_LEVEL),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(settings.LOG_FILE),
+        logging.StreamHandler()
+    ]
+)
+
+logger = logging.getLogger(__name__)
+
+# Crea l'app FastAPI
+app = FastAPI(
+    title="Pokemon Card Monitor",
+    description="API per monitorare i prezzi delle carte Pokémon su CardTrader",
+    version="1.0.0"
+)
+
+# Configurazione CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In produzione, specifica i domini
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Includi le routes
+app.include_router(router, prefix="/api/v1")
+
+# Scheduler per il monitoraggio automatico
+scheduler = BackgroundScheduler()
+monitor_service = MonitorService()
+notification_service = NotificationService()
+
+@app.on_event("startup")
+async def startup_event():
+    """Evento di avvio dell'applicazione"""
+    try:
+        # Avvia lo scheduler
+        scheduler.start()
+        
+        # Aggiungi il job per il controllo prezzi
+        scheduler.add_job(
+            func=monitor_service.check_card_prices,
+            trigger=IntervalTrigger(minutes=settings.CHECK_INTERVAL_MINUTES),
+            id="price_checker",
+            name="Controllo prezzi carte",
+            replace_existing=True
+        )
+        
+        logger.info("Scheduler avviato con successo")
+        logger.info(f"Controllo prezzi programmato ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
+        
+        # Invia notifica di avvio
+        notification_service.send_monitoring_started()
+        
+    except Exception as e:
+        logger.error(f"Errore nell'avvio dell'applicazione: {e}")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Evento di chiusura dell'applicazione"""
+    try:
+        scheduler.shutdown()
+        logger.info("Scheduler fermato")
+    except Exception as e:
+        logger.error(f"Errore nella chiusura dell'applicazione: {e}")
+
+@app.get("/")
+async def root():
+    """Endpoint principale"""
+    return {
+        "message": "Pokemon Card Monitor",
+        "version": "1.0.0",
+        "status": "running",
+        "docs": "/docs"
+    }
+
+@app.get("/health")
+async def health():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "scheduler_running": scheduler.running,
+        "jobs_count": len(scheduler.get_jobs())
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True
+    ) 
