@@ -131,6 +131,79 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
     except Exception as e:
         print(f"❌ Errore durante l'invio dell'email: {e}")
 
+def send_startup_email(results, timestamp):
+    """Invia un'email di avvio con i prezzi attuali."""
+    if not EMAIL_CONFIGURED:
+        print("⚠️ Email non configurata. Non invio l'email di avvio.")
+        return
+
+    try:
+        subject = f"🚀 Monitoraggio CardTrader Zero Avviato - {timestamp}"
+        
+        # Prepara il contenuto HTML con i prezzi
+        prices_html = ""
+        for result in results:
+            if result["lowest_price"]:
+                status = "🚨" if result["under_threshold"] else "✅"
+                prices_html += f"""
+                <tr>
+                    <td>{status}</td>
+                    <td><strong>{result['blueprint_id']}</strong></td>
+                    <td>€{result['lowest_price']:.2f}</td>
+                    <td>{result['seller']}</td>
+                </tr>
+                """
+            else:
+                prices_html += f"""
+                <tr>
+                    <td>❌</td>
+                    <td><strong>{result['blueprint_id']}</strong></td>
+                    <td>Nessuna offerta</td>
+                    <td>-</td>
+                </tr>
+                """
+        
+        html_content = f"""
+        <h2>🚀 Monitoraggio CardTrader Zero Avviato</h2>
+        <p><strong>Timestamp:</strong> {timestamp}</p>
+        <p><strong>Soglia prezzo:</strong> ≤€1.00</p>
+        <p><strong>Controllo ogni:</strong> 1 ora</p>
+        <hr>
+        <h3>📊 Prezzi Attuali:</h3>
+        <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse;">
+            <tr style="background-color: #f0f0f0;">
+                <th>Status</th>
+                <th>Blueprint ID</th>
+                <th>Prezzo più basso</th>
+                <th>Venditore</th>
+            </tr>
+            {prices_html}
+        </table>
+        <hr>
+        <p><em>Il sistema controllerà automaticamente i prezzi ogni ora e ti invierà notifiche quando trova offerte sotto soglia.</em></p>
+        """
+
+        print(f"💌 Invio email di avvio con {len(results)} blueprint")
+        
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
+            json={
+                "from": EMAIL_FROM,
+                "to": EMAIL_TO,
+                "subject": subject,
+                "html": html_content
+            }
+        )
+        
+        if response.status_code == 200:
+            print("✅ Email di avvio inviata con successo!")
+        else:
+            print(f"❌ Errore invio email di avvio: {response.status_code} - {response.text}")
+            
+    except Exception as e:
+        print(f"❌ Errore durante l'invio dell'email di avvio: {e}")
+
 def monitor_and_notify():
     """Funzione principale per il monitoraggio e notifica."""
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -182,20 +255,26 @@ def monitor_and_notify():
             print(f"   ❌ Blueprint {result['blueprint_id']}: Nessuna offerta")
     
     print("=" * 60)
+    
+    return results
 
 def run_continuous_monitoring():
-    """Avvia il monitoraggio continuo ogni 30 minuti."""
+    """Avvia il monitoraggio continuo ogni ora."""
     print("🚀 Avvio monitoraggio continuo CardTrader Zero")
-    print("📧 Email ogni 30 minuti con il prezzo più basso")
+    print("📧 Email ogni ora con il prezzo più basso")
     print("🎯 Soglia prezzo: ≤€1.00")
-    print("⏰ Controllo ogni 30 minuti")
+    print("⏰ Controllo ogni ora")
     print("=" * 60)
     
     # Esegui il primo controllo immediatamente
-    monitor_and_notify()
+    initial_results = monitor_and_notify()
     
-    # Programma il controllo ogni 30 minuti
-    schedule.every(30).minutes.do(monitor_and_notify)
+    # Invia email di avvio con i prezzi attuali
+    startup_timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    send_startup_email(initial_results, startup_timestamp)
+    
+    # Programma il controllo ogni ora
+    schedule.every(1).hour.do(monitor_and_notify)
     
     print("🔄 Monitoraggio attivo. Premi Ctrl+C per fermare.")
     
