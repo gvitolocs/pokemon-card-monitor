@@ -24,14 +24,15 @@ HEADERS = {
 }
 
 # Configurazione email
-try:
-    from config import settings
-    RESEND_API_KEY = settings.RESEND_API_KEY
-    EMAIL_FROM = settings.EMAIL_FROM
-    EMAIL_TO = settings.EMAIL_TO
+import os
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "***REMOVED***")
+EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
+EMAIL_TO = os.getenv("EMAIL_TO", "vitologiuseppe17@gmail.com")
+
+if RESEND_API_KEY and EMAIL_TO:
     EMAIL_CONFIGURED = True
     print(f"✅ Email configurata: {EMAIL_TO}")
-except ImportError:
+else:
     print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
     EMAIL_CONFIGURED = False
 
