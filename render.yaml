@@ -15,8 +15,8 @@ services:
       - key: EMAIL_TO
         sync: false
       - key: CHECK_INTERVAL_MINUTES
-        value: 60
+        value: "60"
       - key: PRICE_THRESHOLD_PERCENT
-        value: 5.0
+        value: "5.0"
       - key: LOG_LEVEL
         value: INFO 

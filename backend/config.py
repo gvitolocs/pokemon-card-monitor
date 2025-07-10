@@ -14,7 +14,7 @@ class Settings:
     EMAIL_TO: str = os.getenv("EMAIL_TO", "vitologiuseppe17@gmail.com")
     
     # Monitoring
-    CHECK_INTERVAL_MINUTES: int = int(os.getenv("CHECK_INTERVAL_MINUTES", "30"))
+    CHECK_INTERVAL_MINUTES: int = int(os.getenv("CHECK_INTERVAL_MINUTES", "60"))
     PRICE_THRESHOLD_PERCENT: float = float(os.getenv("PRICE_THRESHOLD_PERCENT", "5.0"))
     
     # Auto-purchase settings
