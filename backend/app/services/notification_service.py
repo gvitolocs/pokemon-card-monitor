@@ -17,13 +17,20 @@ class NotificationService:
     def send_monitoring_started(self):
         """Invia notifica di avvio del monitoraggio"""
         try:
+            from config import settings
+            
+            logger.info("Preparando email di avvio...")
+            logger.info(f"Email FROM: {self.email_from}")
+            logger.info(f"Email TO: {self.email_to}")
+            logger.info(f"Intervallo controllo: {settings.CHECK_INTERVAL_MINUTES} minuti")
+            
             subject = "🚀 Pokemon Card Monitor - Avviato"
-            html_content = """
+            html_content = f"""
             <h2>Pokemon Card Monitor</h2>
             <p>Il sistema di monitoraggio è stato avviato con successo!</p>
             <ul>
                 <li>✅ Monitoraggio attivo per blueprint IDs: 275762, 316749</li>
-                <li>✅ Controllo ogni 30 minuti</li>
+                <li>✅ Controllo ogni {settings.CHECK_INTERVAL_MINUTES} minuti</li>
                 <li>✅ Soglia prezzo: 1.00€</li>
                 <li>✅ Solo offerte CardTrader Zero</li>
                 <li>✅ Condizioni: SP (Slightly Played) o NM (Near Mint)</li>
@@ -34,6 +41,7 @@ class NotificationService:
             <p>Riceverai notifiche quando troverà offerte o completerà acquisti.</p>
             """
             
+            logger.info("Invio email tramite Resend...")
             response = resend.Emails.send({
                 "from": self.email_from,
                 "to": self.email_to,

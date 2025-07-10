@@ -55,6 +55,9 @@ notification_service = NotificationService()
 async def startup_event():
     """Evento di avvio dell'applicazione"""
     try:
+        logger.info("=== AVVIO APPLICAZIONE ===")
+        logger.info("Avvio scheduler...")
+        
         # Avvia lo scheduler
         scheduler.start()
         
@@ -71,10 +74,13 @@ async def startup_event():
         logger.info(f"Controllo prezzi programmato ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
         
         # Invia notifica di avvio
+        logger.info("Invio notifica di avvio...")
         notification_service.send_monitoring_started()
+        logger.info("Notifica di avvio inviata")
         
     except Exception as e:
         logger.error(f"Errore nell'avvio dell'applicazione: {e}")
+        logger.exception("Dettagli errore:")
 
 @app.on_event("shutdown")
 async def shutdown_event():
