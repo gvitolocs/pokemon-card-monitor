@@ -122,12 +122,18 @@ async def health_head():
 
 @app.post("/api/v1/test-email")
 async def test_email():
-    """Endpoint per testare l'invio email"""
+    """Endpoint per testare l'invio email con prezzi attuali"""
     try:
-        logger.info("Test invio email richiesto...")
-        success = notification_service.send_monitoring_started()
+        logger.info("Test invio email con prezzi attuali richiesto...")
+        
+        # Esegui un controllo prezzi e invia email con i risultati
+        results = monitor_service.check_card_prices()
+        
+        # Invia email con i prezzi trovati
+        success = notification_service.send_price_report(results)
+        
         if success:
-            return {"status": "success", "message": "Email di test inviata"}
+            return {"status": "success", "message": "Email con prezzi attuali inviata"}
         else:
             return {"status": "error", "message": "Errore nell'invio email"}
     except Exception as e:

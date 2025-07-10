@@ -149,4 +149,73 @@ class NotificationService:
             
         except Exception as e:
             logger.error(f"Errore nell'invio della notifica errore: {e}")
+            return False
+
+    def send_price_report(self, results):
+        """Invia report con i prezzi attuali delle carte"""
+        try:
+            from datetime import datetime
+            
+            subject = f"📊 Report Prezzi Pokemon - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+            
+            html_content = f"""
+            <h2>📊 Report Prezzi Pokemon CardTrader Zero</h2>
+            <p><strong>Data:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+            <p><strong>Soglia prezzo:</strong> 1.00€</p>
+            <p><strong>Filtri:</strong> Solo CardTrader Zero, SP/NM, qualsiasi lingua</p>
+            <hr>
+            """
+            
+            if results:
+                for blueprint_id, data in results.items():
+                    html_content += f"""
+                    <h3>🎴 Blueprint ID: {blueprint_id}</h3>
+                    """
+                    
+                    if data.get('offers'):
+                        offers = data['offers']
+                        html_content += f"<p><strong>Offerte trovate:</strong> {len(offers)}</p>"
+                        html_content += "<table border='1' style='border-collapse: collapse; width: 100%;'>"
+                        html_content += "<tr><th>Prezzo</th><th>Venditore</th><th>Condizione</th><th>Lingua</th><th>Link</th></tr>"
+                        
+                        for offer in offers[:10]:  # Mostra solo le prime 10 offerte
+                            price = offer.get('price', 'N/A')
+                            seller = offer.get('user', {}).get('username', 'N/A')
+                            condition = offer.get('condition', 'N/A')
+                            language = offer.get('language', 'N/A')
+                            product_id = offer.get('id', 'N/A')
+                            
+                            html_content += f"""
+                            <tr>
+                                <td>{price}€</td>
+                                <td>{seller}</td>
+                                <td>{condition}</td>
+                                <td>{language}</td>
+                                <td><a href="https://www.cardtrader.com/marketplace/products/{product_id}">Link</a></td>
+                            </tr>
+                            """
+                        html_content += "</table>"
+                    else:
+                        html_content += "<p>❌ Nessuna offerta CardTrader Zero trovata</p>"
+                    
+                    html_content += "<hr>"
+            else:
+                html_content += "<p>❌ Nessun risultato disponibile</p>"
+            
+            html_content += """
+            <p><small>Questo report è generato automaticamente dal sistema di monitoraggio Pokemon Card.</small></p>
+            """
+            
+            response = resend.Emails.send({
+                "from": self.email_from,
+                "to": self.email_to,
+                "subject": subject,
+                "html": html_content
+            })
+            
+            logger.info(f"Report prezzi inviato: {response['id']}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Errore nell'invio del report prezzi: {e}")
             return False 
