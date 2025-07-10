@@ -120,6 +120,33 @@ async def health_head():
     """Health check endpoint per UptimeRobot (HEAD method)"""
     return {"status": "healthy"}
 
+@app.get("/api/v1/monitoring-status")
+async def monitoring_status():
+    """Endpoint per controllare lo stato del monitoraggio"""
+    try:
+        jobs = scheduler.get_jobs()
+        job_info = []
+        
+        for job in jobs:
+            job_info.append({
+                "id": job.id,
+                "name": job.name,
+                "next_run": str(job.next_run_time) if job.next_run_time else "None",
+                "trigger": str(job.trigger)
+            })
+        
+        return {
+            "status": "success",
+            "scheduler_running": scheduler.running,
+            "jobs_count": len(jobs),
+            "jobs": job_info,
+            "check_interval_minutes": settings.CHECK_INTERVAL_MINUTES
+        }
+        
+    except Exception as e:
+        logger.error(f"Errore nel controllo dello stato: {e}")
+        return {"status": "error", "message": str(e)}
+
 @app.post("/api/v1/test-email")
 async def test_email():
     """Endpoint per testare l'invio email con prezzi attuali"""
@@ -174,6 +201,43 @@ async def start_monitoring():
         
     except Exception as e:
         logger.error(f"Errore nell'avvio del monitoraggio: {e}")
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/v1/restart-monitoring")
+async def restart_monitoring():
+    """Endpoint per riavviare il monitoraggio"""
+    try:
+        logger.info("Riavvio del monitoraggio...")
+        
+        # Ferma lo scheduler se è attivo
+        if scheduler.running:
+            scheduler.shutdown()
+            logger.info("Scheduler fermato")
+        
+        # Riavvia lo scheduler
+        scheduler.start()
+        logger.info("Scheduler riavviato")
+        
+        # Aggiungi il job per il controllo prezzi
+        scheduler.add_job(
+            func=monitor_service.check_card_prices,
+            trigger=IntervalTrigger(minutes=settings.CHECK_INTERVAL_MINUTES),
+            id="price_checker",
+            name="Controllo prezzi carte",
+            replace_existing=True
+        )
+        
+        logger.info(f"Controllo prezzi riprogrammato ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
+        
+        return {
+            "status": "success", 
+            "message": "Monitoraggio riavviato",
+            "scheduler_running": scheduler.running,
+            "jobs_count": len(scheduler.get_jobs())
+        }
+        
+    except Exception as e:
+        logger.error(f"Errore nel riavvio del monitoraggio: {e}")
         return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":

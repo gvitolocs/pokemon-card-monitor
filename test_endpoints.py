@@ -71,6 +71,18 @@ def main():
     print("=" * 60)
     test_endpoint("/api/v1/start-monitoring", method="POST")
     
+    # Test 5: Stato monitoraggio
+    print("\n" + "=" * 60)
+    print("📊 STATO MONITORAGGIO")
+    print("=" * 60)
+    test_endpoint("/api/v1/monitoring-status")
+    
+    # Test 6: Riavvio monitoraggio
+    print("\n" + "=" * 60)
+    print("🔄 TEST RIAVVIO MONITORAGGIO")
+    print("=" * 60)
+    test_endpoint("/api/v1/restart-monitoring", method="POST")
+    
     print("\n" + "=" * 60)
     print("✅ Test completati!")
     print("=" * 60)
