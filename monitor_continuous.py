@@ -24,17 +24,23 @@ HEADERS = {
 }
 
 # Configurazione email
-import os
-RESEND_API_KEY = os.getenv("RESEND_API_KEY", "***REMOVED***")
-EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
-EMAIL_TO = os.getenv("EMAIL_TO", "vitologiuseppe17@gmail.com")
-
-if RESEND_API_KEY and EMAIL_TO:
+try:
+    from config import settings
+    RESEND_API_KEY = settings.RESEND_API_KEY
+    EMAIL_FROM = settings.EMAIL_FROM
+    EMAIL_TO = settings.EMAIL_TO
     EMAIL_CONFIGURED = True
     print(f"✅ Email configurata: {EMAIL_TO}")
-else:
-    print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
-    EMAIL_CONFIGURED = False
+except ImportError:
+    # Fallback per variabili d'ambiente (deployment)
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+    EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
+    EMAIL_TO = os.getenv("EMAIL_TO")
+    EMAIL_CONFIGURED = bool(RESEND_API_KEY and EMAIL_TO)
+    if EMAIL_CONFIGURED:
+        print(f"✅ Email configurata da variabili d'ambiente: {EMAIL_TO}")
+    else:
+        print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
 
 def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
     """Ottiene i prezzi CardTrader Zero e controlla se sono sotto soglia"""
@@ -133,59 +139,62 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
         print(f"❌ Errore durante l'invio dell'email: {e}")
 
 def send_startup_email(results, timestamp):
-    """Invia un'email di avvio con i prezzi attuali."""
+    """Invia un'email di avvio con i prezzi attuali in formato discorsivo."""
     if not EMAIL_CONFIGURED:
         print("⚠️ Email non configurata. Non invio l'email di avvio.")
         return
 
     try:
-        subject = f"🚀 Monitoraggio CardTrader Zero Avviato - {timestamp}"
-        
-        # Prepara il contenuto HTML con i prezzi
-        prices_html = ""
+        subject = f"Riepilogo prezzi alle {timestamp}"
+        # Corpo email discorsivo
+        body = f"<pre>Riepilogo prezzi alle {timestamp}\n\n"
         for result in results:
-            if result["lowest_price"]:
-                status = "🚨" if result["under_threshold"] else "✅"
-                prices_html += f"""
-                <tr>
-                    <td>{status}</td>
-                    <td><strong>{result['blueprint_id']}</strong></td>
-                    <td>€{result['lowest_price']:.2f}</td>
-                    <td>{result['seller']}</td>
-                </tr>
-                """
+            blueprint_id = result["blueprint_id"]
+            # Link statico per blueprint noti
+            if blueprint_id == "275762":
+                link = "https://www.cardtrader.com/cards/prime-catcher-157-162-temporal-forces"
+            elif blueprint_id == "316749":
+                link = "https://www.cardtrader.com/cards/prime-catcher-119-131-prismatic-evolutions"
             else:
-                prices_html += f"""
-                <tr>
-                    <td>❌</td>
-                    <td><strong>{result['blueprint_id']}</strong></td>
-                    <td>Nessuna offerta</td>
-                    <td>-</td>
-                </tr>
-                """
-        
-        html_content = f"""
-        <h2>🚀 Monitoraggio CardTrader Zero Avviato</h2>
-        <p><strong>Timestamp:</strong> {timestamp}</p>
-        <p><strong>Soglia prezzo:</strong> ≤€1.00</p>
-        <p><strong>Controllo ogni:</strong> 1 ora</p>
-        <hr>
-        <h3>📊 Prezzi Attuali:</h3>
-        <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse;">
-            <tr style="background-color: #f0f0f0;">
-                <th>Status</th>
-                <th>Blueprint ID</th>
-                <th>Prezzo più basso</th>
-                <th>Venditore</th>
-            </tr>
-            {prices_html}
-        </table>
-        <hr>
-        <p><em>Il sistema controllerà automaticamente i prezzi ogni ora e ti invierà notifiche quando trova offerte sotto soglia.</em></p>
-        """
+                link = f"https://www.cardtrader.com/marketplace/products/{blueprint_id}"
+            # Prezzo minimo CardTrader Zero
+            if result["lowest_price"] is not None:
+                prezzo_zero = f"€{result['lowest_price']:.2f}"
+            else:
+                prezzo_zero = "Nessuna offerta"
+            # Stato soglia
+            if result["lowest_price"] is not None and result["under_threshold"]:
+                stato = "🚨 Offerta sotto soglia!"
+            elif result["lowest_price"] is not None:
+                stato = "✅ Nessuna offerta sotto soglia"
+            else:
+                stato = "❌ Nessuna offerta CardTrader Zero"
+            # Per il prezzo minimo assoluto, faccio una chiamata diretta all'API (solo per questa email)
+            try:
+                url = f"https://api.cardtrader.com/api/v2/marketplace/products"
+                params = {"blueprint_id": blueprint_id}
+                response = requests.get(url, headers=HEADERS, params=params)
+                if response.status_code == 200:
+                    data = response.json()
+                    products = data.get(str(blueprint_id), [])
+                    if products:
+                        min_abs = min([p.get("price", {}).get("cents", 9999999) for p in products if p.get("price", {}).get("cents")])
+                        prezzo_assoluto = f"€{min_abs/100:.2f}" if min_abs != 9999999 else "Nessuna offerta"
+                    else:
+                        prezzo_assoluto = "Nessuna offerta"
+                else:
+                    prezzo_assoluto = "Errore API"
+            except Exception:
+                prezzo_assoluto = "Errore API"
+            # Componi la sezione
+            body += f"Blueprint {blueprint_id}:\n"
+            body += f"  Prezzo minimo assoluto: {prezzo_assoluto}\n"
+            body += f"  Prezzo minimo CardTrader Zero: {prezzo_zero}\n"
+            body += f"  Link alla carta: {link}\n"
+            body += f"  {stato}\n\n"
+        body += "</pre>"
 
-        print(f"💌 Invio email di avvio con {len(results)} blueprint")
-        
+        print(f"💌 Invio email di avvio con {len(results)} blueprint (formato discorsivo)")
         response = requests.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
@@ -193,15 +202,13 @@ def send_startup_email(results, timestamp):
                 "from": EMAIL_FROM,
                 "to": EMAIL_TO,
                 "subject": subject,
-                "html": html_content
+                "html": body
             }
         )
-        
         if response.status_code == 200:
             print("✅ Email di avvio inviata con successo!")
         else:
             print(f"❌ Errore invio email di avvio: {response.status_code} - {response.text}")
-            
     except Exception as e:
         print(f"❌ Errore durante l'invio dell'email di avvio: {e}")
 

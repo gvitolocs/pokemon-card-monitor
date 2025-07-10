@@ -4,7 +4,7 @@ services:
     env: python
     plan: free
     buildCommand: pip install --quiet -r requirements.txt
-    startCommand: python pokemon_monitor.py --continuous
+    startCommand: python monitor_continuous.py
     envVars:
       - key: CARDTRADER_API_KEY
         sync: false
