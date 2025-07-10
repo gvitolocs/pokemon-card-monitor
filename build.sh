@@ -1,8 +1,8 @@
 #!/bin/bash
 # Force Python 3.11 build script
 
-echo "Setting Python version to 3.11.7..."
-export PYTHON_VERSION=3.11.7
+echo "Setting Python version to 3.11.5..."
+export PYTHON_VERSION=3.11.5
 
 echo "Creating Python 3.11 virtual environment..."
 python3.11 -m venv .venv
