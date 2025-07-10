@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 import sys
 import os
 
@@ -28,6 +28,8 @@ class CardCreate(BaseModel):
     price_threshold: float = 5.0
 
 class CardResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     cardtrader_id: str
     name: str
@@ -40,9 +42,6 @@ class CardResponse(BaseModel):
     max_price: float
     is_monitored: bool
     price_threshold: float
-    
-    class Config:
-        orm_mode = True
 
 class SearchResponse(BaseModel):
     id: str
@@ -69,7 +68,7 @@ async def get_cards(db: Session = Depends(get_db)):
 @router.get("/cards/monitored", response_model=List[CardResponse])
 async def get_monitored_cards(db: Session = Depends(get_db)):
     """Ottiene solo le carte attualmente monitorate"""
-    cards = db.query(Card).filter(Card.is_monitored == True).all()
+    cards = db.query(Card).filter(Card.is_monitored.is_(True)).all()
     return cards
 
 @router.post("/cards", response_model=CardResponse)
@@ -114,7 +113,7 @@ async def toggle_monitoring(card_id: int, db: Session = Depends(get_db)):
     card.is_monitored = not current_status
     db.commit()
     
-    status = "attivato" if card.is_monitored else "disattivato"
+    status = "attivato" if bool(card.is_monitored) else "disattivato"
     return {"message": f"Monitoraggio {status} per {card.name}"}
 
 @router.get("/search")
