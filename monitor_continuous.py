@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Monitoraggio continuo CardTrader Zero con notifiche email ogni 30 minuti
++ Health check endpoint per UptimeRobot
 """
 
 import os
@@ -9,9 +10,14 @@ import requests
 import time
 import schedule
 from datetime import datetime
+from flask import Flask
+import threading
 
 # Aggiungi il path del backend per importare i servizi
 sys.path.append(os.path.join(os.path.dirname(__file__), 'backend'))
+
+# Flask app per health check
+app = Flask(__name__)
 
 # Token di autenticazione CardTrader
 TOKEN = "***REMOVED***"
@@ -41,6 +47,53 @@ except ImportError:
         print(f"✅ Email configurata da variabili d'ambiente: {EMAIL_TO}")
     else:
         print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
+
+# Variabili globali per health check
+last_check_time = None
+last_check_status = "OK"
+monitoring_active = True
+
+@app.route('/')
+def health_check():
+    """Endpoint per UptimeRobot health check"""
+    global last_check_time, last_check_status, monitoring_active
+    
+    if not monitoring_active:
+        return {"status": "ERROR", "message": "Monitoring not active"}, 500
+    
+    if last_check_time is None:
+        return {"status": "STARTING", "message": "Service starting up"}, 200
+    
+    # Calcola quanto tempo è passato dall'ultimo check
+    time_diff = datetime.now() - last_check_time
+    minutes_since_last_check = time_diff.total_seconds() / 60
+    
+    if minutes_since_last_check > 120:  # Più di 2 ore
+        return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
+    
+    return {
+        "status": "OK", 
+        "message": "Pokemon card monitoring active",
+        "last_check": last_check_time.isoformat(),
+        "minutes_since_last_check": round(minutes_since_last_check, 1)
+    }, 200
+
+@app.route('/status')
+def detailed_status():
+    """Endpoint dettagliato per debugging"""
+    return {
+        "service": "Pokemon Card Monitor",
+        "monitoring_active": monitoring_active,
+        "last_check_time": last_check_time.isoformat() if last_check_time else None,
+        "last_check_status": last_check_status,
+        "email_configured": EMAIL_CONFIGURED,
+        "uptime": "Running"
+    }, 200
+
+def run_flask_app():
+    """Avvia il server Flask in un thread separato"""
+    port = int(os.environ.get('PORT', 8000))
+    app.run(host='0.0.0.0', port=port, debug=False)
 
 def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
     """Ottiene i prezzi CardTrader Zero e controlla se sono sotto soglia"""
@@ -214,6 +267,10 @@ def send_startup_email(results, timestamp):
 
 def monitor_and_notify():
     """Funzione principale per il monitoraggio e notifica."""
+    global last_check_time, last_check_status
+    last_check_time = datetime.now()
+    last_check_status = "OK"
+
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     print(f"\n🕐 Controllo prezzi alle {timestamp}")
     print("=" * 60)
@@ -295,4 +352,14 @@ def run_continuous_monitoring():
         print("\n⏹️ Monitoraggio fermato dall'utente")
 
 if __name__ == "__main__":
-    run_continuous_monitoring() 
+    # Avvia il server Flask in un thread separato
+    flask_thread = threading.Thread(target=run_flask_app)
+    flask_thread.start()
+
+    # Avvia il monitoraggio continuo in un thread separato
+    monitor_thread = threading.Thread(target=run_continuous_monitoring)
+    monitor_thread.start()
+
+    # Attendi che uno dei thread termini (ciò che succede quando Ctrl+C viene premuto)
+    flask_thread.join()
+    monitor_thread.join() 

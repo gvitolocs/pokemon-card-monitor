@@ -1,5 +1,5 @@
 services:
-  - type: background
+  - type: web
     name: pokemon-card-monitor
     env: python
     plan: free
