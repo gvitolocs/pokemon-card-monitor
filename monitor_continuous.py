@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Monitoraggio continuo CardTrader Zero con notifiche email ogni 30 minuti
+Monitoraggio continuo CardTrader Zero con notifiche email
 + Health check endpoint per UptimeRobot
 """
 
@@ -12,46 +12,68 @@ import schedule
 from datetime import datetime
 from flask import Flask
 import threading
+import signal
 
-# Aggiungi il path del backend per importare i servizi
-sys.path.append(os.path.join(os.path.dirname(__file__), 'backend'))
+# =============================================================================
+# CONFIGURAZIONE STANDALONE - POKEMON CARD MONITOR
+# =============================================================================
 
 # Flask app per health check
 app = Flask(__name__)
 
-# Token di autenticazione CardTrader
-TOKEN = "***REMOVED***"
+# Token di autenticazione CardTrader (può essere sovrascritto da variabile d'ambiente)
+DEFAULT_TOKEN = "***REMOVED***"
+TOKEN = os.getenv("CARDTRADER_TOKEN", DEFAULT_TOKEN)
 
 # Configurazione API
 BASE_URL = "https://api.cardtrader.com/api/v2"
 HEADERS = {
     "Authorization": f"Bearer {TOKEN}",
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0"
 }
 
-# Configurazione email
-try:
-    from config import settings
-    RESEND_API_KEY = settings.RESEND_API_KEY
-    EMAIL_FROM = settings.EMAIL_FROM
-    EMAIL_TO = settings.EMAIL_TO
-    EMAIL_CONFIGURED = True
-    print(f"✅ Email configurata: {EMAIL_TO}")
-except ImportError:
-    # Fallback per variabili d'ambiente (deployment)
-    RESEND_API_KEY = os.getenv("RESEND_API_KEY")
-    EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
-    EMAIL_TO = os.getenv("EMAIL_TO")
-    EMAIL_CONFIGURED = bool(RESEND_API_KEY and EMAIL_TO)
-    if EMAIL_CONFIGURED:
-        print(f"✅ Email configurata da variabili d'ambiente: {EMAIL_TO}")
-    else:
-        print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
+# Configurazione monitoraggio
+BLUEPRINT_IDS = ["275762", "316749"]  # Prime Catcher cards
+PRICE_THRESHOLD = float(os.getenv("PRICE_THRESHOLD", "1.0"))  # Soglia prezzo in euro
+CHECK_INTERVAL_MINUTES = int(os.getenv("CHECK_INTERVAL_MINUTES", "60"))  # Intervallo controlli
 
-# Variabili globali per health check
+# Configurazione email
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
+EMAIL_TO = os.getenv("EMAIL_TO")
+EMAIL_CONFIGURED = bool(RESEND_API_KEY and EMAIL_TO)
+
+if EMAIL_CONFIGURED:
+    print(f"✅ Email configurata: {EMAIL_TO}")
+else:
+    print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
+    print("   Imposta le variabili d'ambiente:")
+    print("   - RESEND_API_KEY: La tua API key di Resend")
+    print("   - EMAIL_FROM: Email mittente (default: onboarding@resend.dev)")
+    print("   - EMAIL_TO: Email destinatario")
+
+# Variabili globali per health check (thread-safe con lock)
+import threading
+health_lock = threading.Lock()
 last_check_time = None
 last_check_status = "OK"
 monitoring_active = True
+shutdown_event = threading.Event()
+
+def signal_handler(signum, frame):
+    """Gestisce il segnale di shutdown"""
+    print(f"\n🛑 Ricevuto segnale {signum}, avvio shutdown...")
+    shutdown_event.set()
+    global monitoring_active
+    with health_lock:
+        monitoring_active = False
+
+# Registra i signal handler
+signal.signal(signal.SIGINT, signal_handler)
+signal.signal(signal.SIGTERM, signal_handler)
 
 @app.route('/')
 @app.route('/', methods=['GET', 'HEAD'])
@@ -59,25 +81,26 @@ def health_check():
     """Endpoint per UptimeRobot health check"""
     global last_check_time, last_check_status, monitoring_active
     
-    if not monitoring_active:
-        return {"status": "ERROR", "message": "Monitoring not active"}, 500
-    
-    if last_check_time is None:
-        return {"status": "STARTING", "message": "Service starting up"}, 200
-    
-    # Calcola quanto tempo è passato dall'ultimo check
-    time_diff = datetime.now() - last_check_time
-    minutes_since_last_check = time_diff.total_seconds() / 60
-    
-    if minutes_since_last_check > 120:  # Più di 2 ore
-        return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
-    
-    return {
-        "status": "OK", 
-        "message": "Pokemon card monitoring active",
-        "last_check": last_check_time.isoformat(),
-        "minutes_since_last_check": round(minutes_since_last_check, 1)
-    }, 200
+    with health_lock:
+        if not monitoring_active:
+            return {"status": "ERROR", "message": "Monitoring not active"}, 500
+        
+        if last_check_time is None:
+            return {"status": "STARTING", "message": "Service starting up"}, 200
+        
+        # Calcola quanto tempo è passato dall'ultimo check
+        time_diff = datetime.now() - last_check_time
+        minutes_since_last_check = time_diff.total_seconds() / 60
+        
+        if minutes_since_last_check > 120:  # Più di 2 ore
+            return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
+        
+        return {
+            "status": "OK", 
+            "message": "Pokemon card monitoring active",
+            "last_check": last_check_time.isoformat(),
+            "minutes_since_last_check": round(minutes_since_last_check, 1)
+        }, 200
 
 @app.route('/api/v1/keep-alive')
 @app.route('/api/v1/keep-alive', methods=['GET', 'HEAD'])
@@ -85,43 +108,48 @@ def keep_alive():
     """Endpoint keep-alive per UptimeRobot"""
     global last_check_time, monitoring_active
     
-    if not monitoring_active:
-        return {"status": "ERROR", "message": "Service not active"}, 500
-    
-    if last_check_time is None:
-        return {"status": "STARTING", "message": "Service starting up"}, 200
-    
-    # Calcola quanto tempo è passato dall'ultimo check
-    time_diff = datetime.now() - last_check_time
-    minutes_since_last_check = time_diff.total_seconds() / 60
-    
-    if minutes_since_last_check > 120:  # Più di 2 ore
-        return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
-    
-    return {
-        "status": "OK", 
-        "message": "Pokemon card monitoring active",
-        "last_check": last_check_time.isoformat(),
-        "minutes_since_last_check": round(minutes_since_last_check, 1),
-        "uptime": "Running"
-    }, 200
+    with health_lock:
+        if not monitoring_active:
+            return {"status": "ERROR", "message": "Service not active"}, 500
+        
+        if last_check_time is None:
+            return {"status": "STARTING", "message": "Service starting up"}, 200
+        
+        # Calcola quanto tempo è passato dall'ultimo check
+        time_diff = datetime.now() - last_check_time
+        minutes_since_last_check = time_diff.total_seconds() / 60
+        
+        if minutes_since_last_check > 120:  # Più di 2 ore
+            return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
+        
+        return {
+            "status": "OK", 
+            "message": "Pokemon card monitoring active",
+            "last_check": last_check_time.isoformat(),
+            "minutes_since_last_check": round(minutes_since_last_check, 1),
+            "uptime": "Running"
+        }, 200
 
 @app.route('/status')
 def detailed_status():
     """Endpoint dettagliato per debugging"""
-    return {
-        "service": "Pokemon Card Monitor",
-        "monitoring_active": monitoring_active,
-        "last_check_time": last_check_time.isoformat() if last_check_time else None,
-        "last_check_status": last_check_status,
-        "email_configured": EMAIL_CONFIGURED,
-        "uptime": "Running"
-    }, 200
+    with health_lock:
+        return {
+            "service": "Pokemon Card Monitor",
+            "monitoring_active": monitoring_active,
+            "last_check_time": last_check_time.isoformat() if last_check_time else None,
+            "last_check_status": last_check_status,
+            "email_configured": EMAIL_CONFIGURED,
+            "uptime": "Running"
+        }, 200
 
 def run_flask_app():
     """Avvia il server Flask in un thread separato"""
-    port = int(os.environ.get('PORT', 8000))
-    app.run(host='0.0.0.0', port=port, debug=False)
+    try:
+        port = int(os.environ.get('PORT', 8000))
+        app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)
+    except Exception as e:
+        print(f"❌ Errore nel server Flask: {e}")
 
 def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
     """Ottiene i prezzi CardTrader Zero e controlla se sono sotto soglia"""
@@ -129,7 +157,7 @@ def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
         url = f"{BASE_URL}/marketplace/products"
         params = {"blueprint_id": blueprint_id}
         
-        response = requests.get(url, headers=HEADERS, params=params)
+        response = requests.get(url, headers=HEADERS, params=params, timeout=30)
         
         if response.status_code == 200:
             data = response.json()
@@ -174,6 +202,9 @@ def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
             print(f"❌ Errore API {response.status_code}: {response.text}")
             return []
             
+    except requests.exceptions.Timeout:
+        print(f"❌ Timeout API per blueprint {blueprint_id}")
+        return []
     except Exception as e:
         print(f"❌ Errore: {e}")
         return []
@@ -195,7 +226,7 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
         <p><strong>Timestamp:</strong> {timestamp}</p>
         <p><strong>Link:</strong> <a href="https://www.cardtrader.com/marketplace/products/{blueprint_id}">CardTrader Marketplace</a></p>
         <hr>
-        <p><em>Monitoraggio automatico ogni 30 minuti</em></p>
+        <p><em>Monitoraggio automatico</em></p>
         """
 
         print(f"💌 Invio email per {blueprint_id} - €{lowest_price:.2f} ({seller})")
@@ -208,7 +239,8 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
                 "to": EMAIL_TO,
                 "subject": subject,
                 "html": html_content
-            }
+            },
+            timeout=30
         )
         
         if response.status_code == 200:
@@ -238,11 +270,7 @@ def send_startup_email(results, timestamp):
                 link = "https://www.cardtrader.com/cards/prime-catcher-119-131-prismatic-evolutions"
             else:
                 link = f"https://www.cardtrader.com/marketplace/products/{blueprint_id}"
-            # Prezzo minimo CardTrader Zero
-            if result["lowest_price"] is not None:
-                prezzo_zero = f"€{result['lowest_price']:.2f}"
-            else:
-                prezzo_zero = "Nessuna offerta"
+
             # Stato soglia
             if result["lowest_price"] is not None and result["under_threshold"]:
                 stato = "🚨 Offerta sotto soglia!"
@@ -250,27 +278,19 @@ def send_startup_email(results, timestamp):
                 stato = "✅ Nessuna offerta sotto soglia"
             else:
                 stato = "❌ Nessuna offerta CardTrader Zero"
-            # Per il prezzo minimo assoluto, faccio una chiamata diretta all'API (solo per questa email)
+            # Per il prezzo minimo CardTrader Zero, uso la stessa logica del monitoraggio
             try:
-                url = f"https://api.cardtrader.com/api/v2/marketplace/products"
-                params = {"blueprint_id": blueprint_id}
-                response = requests.get(url, headers=HEADERS, params=params)
-                if response.status_code == 200:
-                    data = response.json()
-                    products = data.get(str(blueprint_id), [])
-                    if products:
-                        min_abs = min([p.get("price", {}).get("cents", 9999999) for p in products if p.get("price", {}).get("cents")])
-                        prezzo_assoluto = f"€{min_abs/100:.2f}" if min_abs != 9999999 else "Nessuna offerta"
-                    else:
-                        prezzo_assoluto = "Nessuna offerta"
+                offers = get_cardtrader_zero_prices(blueprint_id, 1.0)
+                if offers:
+                    min_zero = offers[0]["price"]
+                    prezzo_assoluto = f"€{min_zero:.2f}"
                 else:
-                    prezzo_assoluto = "Errore API"
+                    prezzo_assoluto = "Nessuna offerta CardTrader Zero"
             except Exception:
                 prezzo_assoluto = "Errore API"
             # Componi la sezione
             body += f"Blueprint {blueprint_id}:\n"
-            body += f"  Prezzo minimo assoluto: {prezzo_assoluto}\n"
-            body += f"  Prezzo minimo CardTrader Zero: {prezzo_zero}\n"
+            body += f"  Prezzo minimo CardTrader Zero: {prezzo_assoluto}\n"
             body += f"  Link alla carta: {link}\n"
             body += f"  {stato}\n\n"
         body += "</pre>"
@@ -284,7 +304,8 @@ def send_startup_email(results, timestamp):
                 "to": EMAIL_TO,
                 "subject": subject,
                 "html": body
-            }
+            },
+            timeout=30
         )
         if response.status_code == 200:
             print("✅ Email di avvio inviata con successo!")
@@ -296,21 +317,25 @@ def send_startup_email(results, timestamp):
 def monitor_and_notify():
     """Funzione principale per il monitoraggio e notifica."""
     global last_check_time, last_check_status
-    last_check_time = datetime.now()
-    last_check_status = "OK"
+    
+    with health_lock:
+        last_check_time = datetime.now()
+        last_check_status = "OK"
 
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     print(f"\n🕐 Controllo prezzi alle {timestamp}")
     print("=" * 60)
     
-    blueprint_ids = ["275762", "316749"]  # Prime Catcher
-    price_threshold = 1.0
-    
     results = []
     
-    for blueprint_id in blueprint_ids:
+    for blueprint_id in BLUEPRINT_IDS:
         print(f"\n🔍 Controllando Blueprint ID: {blueprint_id}")
-        offers = get_cardtrader_zero_prices(blueprint_id, price_threshold)
+        offers = get_cardtrader_zero_prices(blueprint_id, PRICE_THRESHOLD)
+        
+        # Delay tra le richieste per evitare rate limiting
+        if blueprint_id != BLUEPRINT_IDS[-1]:  # Non aspettare dopo l'ultimo
+            print("   ⏳ Attendo 2 secondi tra le richieste...")
+            time.sleep(2)
         
         if offers:
             lowest_offer = offers[0]
@@ -319,15 +344,20 @@ def monitor_and_notify():
             
             print(f"   💰 Prezzo più basso: €{lowest_price:.2f} - {seller}")
             
+            # Mostra le prime 3 offerte per debug
+            print(f"   📋 Prime 3 offerte CardTrader Zero:")
+            for i, offer in enumerate(offers[:3]):
+                print(f"      {i+1}. €{offer['price']:.2f} - {offer['seller']}")
+            
             # Invia email se il prezzo è sotto soglia
-            if lowest_price <= price_threshold:
+            if lowest_price <= PRICE_THRESHOLD:
                 send_notification_email(blueprint_id, lowest_price, seller, timestamp)
             
             results.append({
                 "blueprint_id": blueprint_id,
                 "lowest_price": lowest_price,
                 "seller": seller,
-                "under_threshold": lowest_price <= price_threshold
+                "under_threshold": lowest_price <= PRICE_THRESHOLD
             })
         else:
             print(f"   ❌ Nessuna offerta CardTrader Zero trovata")
@@ -351,15 +381,18 @@ def monitor_and_notify():
     
     return results
 
+def log_heartbeat():
+    """Log di heartbeat ogni 10 minuti per Render"""
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    print(f"💓 Heartbeat - {timestamp} - Monitor attivo e funzionante")
+
 def run_continuous_monitoring():
-    """Avvia il monitoraggio continuo ogni ora."""
-    # Leggi l'intervallo dalla variabile d'ambiente
-    check_interval = int(os.getenv("CHECK_INTERVAL_MINUTES", "60"))
-    
+    """Avvia il monitoraggio continuo."""
     print("🚀 Avvio monitoraggio continuo CardTrader Zero")
-    print("📧 Email ogni ora con il prezzo più basso")
-    print("🎯 Soglia prezzo: ≤€1.00")
-    print(f"⏰ Controllo ogni {check_interval} minuti")
+    print("📧 Email con il prezzo più basso")
+    print(f"🎯 Soglia prezzo: ≤€{PRICE_THRESHOLD:.2f}")
+    print(f"⏰ Controllo ogni {CHECK_INTERVAL_MINUTES} minuti")
+    print("💓 Log heartbeat ogni 10 minuti")
     print("=" * 60)
     
     # Esegui il primo controllo immediatamente
@@ -369,28 +402,40 @@ def run_continuous_monitoring():
     startup_timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     send_startup_email(initial_results, startup_timestamp)
     
-    # Programma il controllo ogni X minuti
-    schedule.every(check_interval).minutes.do(monitor_and_notify)
+    # Programma il controllo prezzi ogni X minuti
+    schedule.every(CHECK_INTERVAL_MINUTES).minutes.do(monitor_and_notify)
+    
+    # Programma il log heartbeat ogni 10 minuti
+    schedule.every(10).minutes.do(log_heartbeat)
     
     print("🔄 Monitoraggio attivo. Premi Ctrl+C per fermare.")
     
     # Loop infinito per mantenere il programma attivo
     try:
-        while True:
+        while not shutdown_event.is_set():
             schedule.run_pending()
             time.sleep(60)  # Controlla ogni minuto se ci sono job da eseguire
     except KeyboardInterrupt:
         print("\n⏹️ Monitoraggio fermato dall'utente")
+    finally:
+        global monitoring_active
+        with health_lock:
+            monitoring_active = False
+        print("🛑 Monitoraggio terminato")
 
 if __name__ == "__main__":
-    # Avvia il server Flask in un thread separato
-    flask_thread = threading.Thread(target=run_flask_app)
-    flask_thread.start()
+    try:
+        # Avvia il server Flask in un thread separato
+        flask_thread = threading.Thread(target=run_flask_app, daemon=True)
+        flask_thread.start()
 
-    # Avvia il monitoraggio continuo in un thread separato
-    monitor_thread = threading.Thread(target=run_continuous_monitoring)
-    monitor_thread.start()
-
-    # Attendi che uno dei thread termini (ciò che succede quando Ctrl+C viene premuto)
-    flask_thread.join()
-    monitor_thread.join() 
+        # Avvia il monitoraggio continuo nel thread principale
+        run_continuous_monitoring()
+        
+    except KeyboardInterrupt:
+        print("\n⏹️ Shutdown richiesto dall'utente")
+    except Exception as e:
+        print(f"❌ Errore critico: {e}")
+    finally:
+        shutdown_event.set()
+        print("🛑 Applicazione terminata") 

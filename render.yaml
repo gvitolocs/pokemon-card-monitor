@@ -2,21 +2,16 @@ services:
   - type: web
     name: pokemon-card-monitor
     env: python
-    plan: free
-    buildCommand: pip install --quiet -r requirements.txt
+    buildCommand: pip install -r requirements.txt
     startCommand: python monitor_continuous.py
     envVars:
-      - key: CARDTRADER_API_KEY
-        sync: false
       - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_TO
         sync: false
       - key: EMAIL_FROM
         value: onboarding@resend.dev
-      - key: EMAIL_TO
-        sync: false
-      - key: CHECK_INTERVAL_MINUTES
-        value: "60"
       - key: PRICE_THRESHOLD
-        value: "1.0"
-      - key: LOG_LEVEL
-        value: INFO 
+        value: 1.0
+      - key: CHECK_INTERVAL_MINUTES
+        value: 60 
