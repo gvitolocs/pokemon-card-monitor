@@ -100,6 +100,11 @@ async def health():
         "jobs_count": len(scheduler.get_jobs())
     }
 
+@app.head("/health")
+async def health_head():
+    """Health check endpoint per UptimeRobot (HEAD method)"""
+    return {"status": "healthy"}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
