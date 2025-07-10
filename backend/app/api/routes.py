@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 import sys
 import os
 
@@ -28,8 +28,6 @@ class CardCreate(BaseModel):
     price_threshold: float = 5.0
 
 class CardResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    
     id: int
     cardtrader_id: str
     name: str
@@ -42,6 +40,9 @@ class CardResponse(BaseModel):
     max_price: float
     is_monitored: bool
     price_threshold: float
+    
+    class Config:
+        orm_mode = True
 
 class SearchResponse(BaseModel):
     id: str
