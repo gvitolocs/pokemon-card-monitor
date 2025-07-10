@@ -24,8 +24,8 @@ class Card(Base):
     price_threshold = Column(Float, default=5.0)  # Percentuale di variazione per notifica
     
     # Timestamps
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, onupdate=func.now())
     
     # Relazioni
     price_history = relationship("PriceHistory", back_populates="card")

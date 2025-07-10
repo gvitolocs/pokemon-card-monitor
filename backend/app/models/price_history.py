@@ -9,7 +9,7 @@ class PriceHistory(Base):
     id = Column(Integer, primary_key=True, index=True)
     card_id = Column(Integer, ForeignKey("cards.id"))
     price = Column(Float)
-    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    timestamp = Column(DateTime, server_default=func.now())
     
     # Relazione con la carta
     card = relationship("Card", back_populates="price_history")
