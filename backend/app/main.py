@@ -21,6 +21,10 @@ logging.basicConfig(
     handlers=[logging.StreamHandler()]
 )
 
+# Riduci il livello di log per uvicorn per evitare duplicati
+logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 # Crea l'app FastAPI
@@ -90,6 +94,11 @@ async def root():
         "status": "running",
         "docs": "/docs"
     }
+
+@app.head("/")
+async def root_head():
+    """Health check endpoint per UptimeRobot (HEAD method)"""
+    return {"status": "healthy"}
 
 @app.get("/health")
 async def health():
