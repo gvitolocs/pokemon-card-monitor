@@ -14,14 +14,11 @@ from app.api.routes import router
 from app.services.monitor_service import MonitorService
 from app.services.notification_service import NotificationService
 
-# Configurazione logging
+# Configurazione logging solo su console
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL),
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(settings.LOG_FILE),
-        logging.StreamHandler()
-    ]
+    handlers=[logging.StreamHandler()]
 )
 
 logger = logging.getLogger(__name__)
