@@ -321,6 +321,19 @@ async def keep_alive():
         logger.error(f"Errore nel keep-alive: {e}")
         return {"status": "error", "message": str(e)}
 
+@app.head("/api/v1/keep-alive")
+async def keep_alive_head():
+    """Endpoint keep-alive per UptimeRobot (HEAD method)"""
+    try:
+        # Assicura che lo scheduler sia attivo
+        ensure_scheduler_running()
+        
+        return {"status": "healthy"}
+        
+    except Exception as e:
+        logger.error(f"Errore nel keep-alive HEAD: {e}")
+        return {"status": "error"}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

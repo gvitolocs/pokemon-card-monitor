@@ -8,7 +8,7 @@ Mantenere il monitoraggio attivo chiamando l'endpoint `/api/v1/keep-alive` ogni 
 ### 1. **Crea un nuovo monitor**
 - **Monitor Type**: HTTP(s)
 - **URL**: `https://pokemon-card-monitor.onrender.com/api/v1/keep-alive`
-- **Method**: GET
+- **Method**: HEAD (UptimeRobot supporta solo HEAD)
 - **Interval**: 5 minutes
 
 ### 2. **Impostazioni avanzate**
@@ -18,9 +18,14 @@ Mantenere il monitoraggio attivo chiamando l'endpoint `/api/v1/keep-alive` ogni 
 
 ### 3. **Cosa fa questo endpoint**
 - ✅ **Riavvia automaticamente** lo scheduler se si è fermato
-- ✅ **Esegue un controllo prezzi** immediato
 - ✅ **Mantiene il monitoraggio attivo** 24/7
-- ✅ **Invia email** se trova offerte sotto €1.00
+- ✅ **Non esegue controllo prezzi** (solo HEAD per UptimeRobot)
+- ✅ **Per controllo completo usa GET** manualmente
+
+### 4. **Note importanti**
+- **UptimeRobot**: Usa solo HEAD (più veloce, solo keep-alive)
+- **Test manuale**: Usa GET per controllo prezzi completo
+- **Endpoint GET**: `https://pokemon-card-monitor.onrender.com/api/v1/keep-alive`
 
 ## 🔄 **Alternativa: Cron Job**
 
