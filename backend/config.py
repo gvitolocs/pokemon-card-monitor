@@ -4,8 +4,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Settings:
-    # Database
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./data/cards.db")
+    # Database - usa percorso assoluto
+    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{os.path.join(os.path.dirname(__file__), 'data', 'cards.db')}")
     
     # CardTrader API
     CARDTRADER_API_KEY: str = os.getenv("CARDTRADER_API_KEY", "")
