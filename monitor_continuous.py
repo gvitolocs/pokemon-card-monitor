@@ -79,6 +79,33 @@ def health_check():
         "minutes_since_last_check": round(minutes_since_last_check, 1)
     }, 200
 
+@app.route('/api/v1/keep-alive')
+@app.route('/api/v1/keep-alive', methods=['GET', 'HEAD'])
+def keep_alive():
+    """Endpoint keep-alive per UptimeRobot"""
+    global last_check_time, monitoring_active
+    
+    if not monitoring_active:
+        return {"status": "ERROR", "message": "Service not active"}, 500
+    
+    if last_check_time is None:
+        return {"status": "STARTING", "message": "Service starting up"}, 200
+    
+    # Calcola quanto tempo è passato dall'ultimo check
+    time_diff = datetime.now() - last_check_time
+    minutes_since_last_check = time_diff.total_seconds() / 60
+    
+    if minutes_since_last_check > 120:  # Più di 2 ore
+        return {"status": "WARNING", "message": f"Last check was {minutes_since_last_check:.1f} minutes ago"}, 200
+    
+    return {
+        "status": "OK", 
+        "message": "Pokemon card monitoring active",
+        "last_check": last_check_time.isoformat(),
+        "minutes_since_last_check": round(minutes_since_last_check, 1),
+        "uptime": "Running"
+    }, 200
+
 @app.route('/status')
 def detailed_status():
     """Endpoint dettagliato per debugging"""
