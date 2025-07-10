@@ -24,10 +24,34 @@ class NotificationService:
             logger.info(f"Email TO: {self.email_to}")
             logger.info(f"Intervallo controllo: {settings.CHECK_INTERVAL_MINUTES} minuti")
             
-            subject = "🚀 Pokemon Card Monitor - Avviato"
+            # Ottieni il prezzo minimo attuale
+            try:
+                from app.services.cardtrader_service import CardTraderService
+                cardtrader = CardTraderService()
+                
+                min_prices = []
+                for blueprint_id in [275762, 316749]:
+                    try:
+                        offers = cardtrader.get_marketplace_offers(blueprint_id)
+                        if offers:
+                            zero_offers = [offer for offer in offers if offer.get("user", {}).get("can_sell_via_hub")]
+                            if zero_offers:
+                                prices = [float(offer.get("price", 0)) for offer in zero_offers if offer.get("price")]
+                                if prices:
+                                    min_prices.append(min(prices))
+                    except Exception as e:
+                        logger.debug(f"Errore nel controllo prezzo per blueprint {blueprint_id}: {e}")
+                
+                current_min_price = f"€{min(min_prices):.2f}" if min_prices else "N/A"
+            except Exception as e:
+                logger.warning(f"Errore nel controllo prezzi per email avvio: {e}")
+                current_min_price = "N/A"
+            
+            subject = f"🚀 Pokemon Card Monitor - Avviato - Prezzo min: {current_min_price}"
             html_content = f"""
             <h2>Pokemon Card Monitor</h2>
             <p>Il sistema di monitoraggio è stato avviato con successo!</p>
+            <p><strong>💰 Prezzo minimo attuale:</strong> {current_min_price}</p>
             <ul>
                 <li>✅ Monitoraggio attivo per blueprint IDs: 275762, 316749</li>
                 <li>✅ Controllo ogni {settings.CHECK_INTERVAL_MINUTES} minuti</li>
@@ -156,13 +180,26 @@ class NotificationService:
         try:
             from datetime import datetime
             
-            subject = f"📊 Report Prezzi Pokemon - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+            # Calcola il prezzo minimo complessivo
+            all_prices = []
+            if results:
+                for blueprint_id, data in results.items():
+                    if data.get('offers'):
+                        for offer in data['offers']:
+                            price = offer.get('price')
+                            if price and isinstance(price, (int, float)):
+                                all_prices.append(float(price))
+            
+            min_price = f"€{min(all_prices):.2f}" if all_prices else "N/A"
+            
+            subject = f"📊 Report Prezzi Pokemon - {datetime.now().strftime('%Y-%m-%d %H:%M')} - Min: {min_price}"
             
             html_content = f"""
             <h2>📊 Report Prezzi Pokemon CardTrader Zero</h2>
             <p><strong>Data:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
-            <p><strong>Soglia prezzo:</strong> 1.00€</p>
-            <p><strong>Filtri:</strong> Solo CardTrader Zero, SP/NM, qualsiasi lingua</p>
+            <p><strong>💰 Prezzo minimo attuale:</strong> {min_price}</p>
+            <p><strong>🎯 Soglia prezzo:</strong> 1.00€</p>
+            <p><strong>🔍 Filtri:</strong> Solo CardTrader Zero, SP/NM, qualsiasi lingua</p>
             <hr>
             """
             
