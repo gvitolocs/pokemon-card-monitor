@@ -51,6 +51,27 @@ scheduler = BackgroundScheduler()
 monitor_service = MonitorService()
 notification_service = NotificationService()
 
+def ensure_scheduler_running():
+    """Assicura che lo scheduler sia sempre attivo"""
+    try:
+        if not scheduler.running:
+            logger.info("Scheduler non attivo, riavvio...")
+            scheduler.start()
+            
+            # Aggiungi il job per il controllo prezzi
+            scheduler.add_job(
+                func=monitor_service.check_card_prices,
+                trigger=IntervalTrigger(minutes=settings.CHECK_INTERVAL_MINUTES),
+                id="price_checker",
+                name="Controllo prezzi carte",
+                replace_existing=True
+            )
+            logger.info(f"Scheduler riavviato, controllo ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
+        else:
+            logger.info("Scheduler già attivo")
+    except Exception as e:
+        logger.error(f"Errore nel riavvio dello scheduler: {e}")
+
 @app.on_event("startup")
 async def startup_event():
     """Evento di avvio dell'applicazione"""
@@ -113,6 +134,9 @@ async def root_head():
 @app.get("/health")
 async def health():
     """Health check endpoint"""
+    # Assicura che lo scheduler sia attivo ad ogni health check
+    ensure_scheduler_running()
+    
     return {
         "status": "healthy",
         "scheduler_running": scheduler.running,
@@ -128,6 +152,9 @@ async def health_head():
 async def monitoring_status():
     """Endpoint per controllare lo stato del monitoraggio"""
     try:
+        # Assicura che lo scheduler sia attivo
+        ensure_scheduler_running()
+        
         jobs = scheduler.get_jobs()
         job_info = []
         
@@ -267,6 +294,31 @@ async def send_startup_email():
         
     except Exception as e:
         logger.error(f"Errore nell'invio email all'avvio: {e}")
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/v1/keep-alive")
+async def keep_alive():
+    """Endpoint per mantenere il monitoraggio attivo"""
+    try:
+        logger.info("Keep-alive richiesto...")
+        
+        # Assicura che lo scheduler sia attivo
+        ensure_scheduler_running()
+        
+        # Esegui un controllo prezzi immediato
+        results = monitor_service.check_card_prices()
+        
+        return {
+            "status": "success",
+            "message": "Monitoraggio mantenuto attivo",
+            "scheduler_running": scheduler.running,
+            "jobs_count": len(scheduler.get_jobs()),
+            "check_performed": True,
+            "results_count": len(results) if results else 0
+        }
+        
+    except Exception as e:
+        logger.error(f"Errore nel keep-alive: {e}")
         return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
