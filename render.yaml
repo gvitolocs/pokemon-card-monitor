@@ -2,31 +2,20 @@ services:
   - type: web
     name: pokemon-card-monitor
     env: python
-    plan: free
-    buildCommand: cd backend && pip install -r requirements.txt
-    startCommand: cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: docker build -t pokemon-monitor ./backend
+    startCommand: docker run -p $PORT:8000 pokemon-monitor
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.7
-      - key: DATABASE_URL
-        value: sqlite:///./data/cards.db
-      - key: CARDTRADER_TOKEN
+      - key: CARDTRADER_API_KEY
         sync: false
-      - key: TELEGRAM_BOT_TOKEN
+      - key: RESEND_API_KEY
         sync: false
-      - key: TELEGRAM_CHAT_ID
+      - key: EMAIL_FROM
+        value: onboarding@resend.dev
+      - key: EMAIL_TO
         sync: false
-      - key: EMAIL_SMTP_SERVER
-        value: smtp.gmail.com
-      - key: EMAIL_SMTP_PORT
-        value: 587
-      - key: EMAIL_USERNAME
-        sync: false
-      - key: EMAIL_PASSWORD
-        sync: false
-      - key: PRICE_CHECK_INTERVAL
-        value: 3600
-      - key: LOW_PRICE_THRESHOLD
-        value: 10.0
+      - key: CHECK_INTERVAL_MINUTES
+        value: 60
+      - key: PRICE_THRESHOLD_PERCENT
+        value: 5.0
       - key: LOG_LEVEL
         value: INFO 

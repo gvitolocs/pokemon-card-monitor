@@ -15,8 +15,8 @@ COPY . .
 # Create data directory
 RUN mkdir -p data
 
-# Expose port
+# Expose port (will be overridden by Render)
 EXPOSE 8000
 
-# Start the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"] 
+# Start the application with dynamic port
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"] 
