@@ -26,10 +26,22 @@ class MonitorService:
         for blueprint_id in self.monitored_blueprint_ids:
             try:
                 offers = self.cardtrader_service.get_marketplace_offers(blueprint_id)
-                zero_offers = [o for o in offers if o.get("user", {}).get("can_sell_via_hub") and float(o["price"]) <= self.price_threshold]
+                
+                # Filtra offerte CardTrader Zero, sotto soglia prezzo e condizioni SP/NM
+                zero_offers = []
+                for offer in offers:
+                    if (offer.get("user", {}).get("can_sell_via_hub") and 
+                        float(offer["price"]) <= self.price_threshold):
+                        
+                        # Controlla la condizione (SP o NM)
+                        condition = offer.get("condition", "").upper()
+                        if condition in ["SP", "NM"]:
+                            zero_offers.append(offer)
+                        else:
+                            logger.debug(f"Offerta scartata per condizione: {condition} (blueprint {blueprint_id})")
                 
                 if zero_offers:
-                    logger.info(f"Trovate {len(zero_offers)} offerte CardTrader Zero per blueprint {blueprint_id} sotto {self.price_threshold}€")
+                    logger.info(f"Trovate {len(zero_offers)} offerte CardTrader Zero SP/NM per blueprint {blueprint_id} sotto {self.price_threshold}€")
                     
                     # Acquista automaticamente se abilitato
                     if settings.AUTO_PURCHASE_ENABLED:
@@ -39,7 +51,7 @@ class MonitorService:
                         # Solo notifica senza acquisto
                         self.notification_service.send_price_alert(blueprint_id, zero_offers)
                 else:
-                    logger.info(f"Nessuna offerta CardTrader Zero sotto {self.price_threshold}€ per blueprint {blueprint_id}")
+                    logger.info(f"Nessuna offerta CardTrader Zero SP/NM sotto {self.price_threshold}€ per blueprint {blueprint_id}")
                     
             except Exception as e:
                 logger.error(f"Errore nel controllo prezzi per blueprint {blueprint_id}: {e}")

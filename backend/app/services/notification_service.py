@@ -26,6 +26,8 @@ class NotificationService:
                 <li>✅ Controllo ogni 30 minuti</li>
                 <li>✅ Soglia prezzo: 1.00€</li>
                 <li>✅ Solo offerte CardTrader Zero</li>
+                <li>✅ Condizioni: SP (Slightly Played) o NM (Near Mint)</li>
+                <li>✅ Lingua: qualsiasi</li>
                 <li>✅ Acquisto automatico: ABILITATO</li>
                 <li>✅ Spedizione: CardTrader Zero (magazzino)</li>
             </ul>
@@ -55,11 +57,14 @@ class NotificationService:
             for offer in offers:
                 price = offer.get("price", "N/A")
                 seller = offer.get("user", {}).get("username", "Unknown")
-                offers_html += f"<li>Prezzo: {price}€ - Venditore: {seller}</li>"
+                condition = offer.get("condition", "N/A")
+                language = offer.get("language", "N/A")
+                offers_html += f"<li>Prezzo: {price}€ - Venditore: {seller} - Condizione: {condition} - Lingua: {language}</li>"
             
             html_content = f"""
             <h2>🎯 Offerta CardTrader Zero trovata!</h2>
             <p><strong>Blueprint ID:</strong> {blueprint_id}</p>
+            <p><strong>Filtri applicati:</strong> SP/NM, sotto 1€, CardTrader Zero</p>
             <p><strong>Offerte trovate:</strong></p>
             <ul>{offers_html}</ul>
             <p>Vai su CardTrader per acquistare manualmente.</p>
@@ -91,6 +96,7 @@ class NotificationService:
             <p><strong>Venditore:</strong> {seller}</p>
             <p><strong>Order ID:</strong> {order_id}</p>
             <p><strong>Product ID:</strong> {product_id}</p>
+            <p><strong>Filtri applicati:</strong> SP/NM, sotto 1€, CardTrader Zero</p>
             <p>La carta è stata acquistata automaticamente e verrà inviata al magazzino CardTrader Zero!</p>
             <p>Controlla il tuo account CardTrader per gestire la spedizione quando vuoi.</p>
             """
