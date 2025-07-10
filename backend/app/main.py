@@ -328,7 +328,42 @@ async def keep_alive_head():
         # Assicura che lo scheduler sia attivo
         ensure_scheduler_running()
         
-        return {"status": "healthy"}
+        # Ottieni il prezzo minimo attuale (semplice controllo)
+        try:
+            from app.services.cardtrader_service import CardTraderService
+            cardtrader = CardTraderService()
+            
+            min_prices = []
+            for blueprint_id in [275762, 316749]:  # Blueprint IDs monitorati
+                try:
+                    offers = cardtrader.get_marketplace_offers(blueprint_id)
+                    if offers:
+                        # Filtra solo CardTrader Zero
+                        zero_offers = [offer for offer in offers if offer.get("user", {}).get("can_sell_via_hub")]
+                        if zero_offers:
+                            # Trova il prezzo minimo
+                            prices = [float(offer.get("price", 0)) for offer in zero_offers if offer.get("price")]
+                            if prices:
+                                min_prices.append(min(prices))
+                except Exception as e:
+                    logger.debug(f"Errore nel controllo prezzo per blueprint {blueprint_id}: {e}")
+            
+            if min_prices:
+                overall_min = min(min_prices)
+                return {
+                    "status": "healthy",
+                    "min_price": f"€{overall_min:.2f}",
+                    "cards_checked": len([275762, 316749])
+                }
+            else:
+                return {
+                    "status": "healthy",
+                    "min_price": "N/A",
+                    "cards_checked": len([275762, 316749])
+                }
+        except Exception as price_error:
+            logger.warning(f"Errore nel controllo prezzi per HEAD: {price_error}")
+            return {"status": "healthy"}
         
     except Exception as e:
         logger.error(f"Errore nel keep-alive HEAD: {e}")
