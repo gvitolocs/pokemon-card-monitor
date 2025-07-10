@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import List, Optional, Dict, Any
 import sys
 import os
 
@@ -17,41 +16,8 @@ router = APIRouter()
 monitor_service = MonitorService()
 cardtrader_service = CardTraderService()
 
-# Pydantic models per le richieste
-class CardCreate(BaseModel):
-    cardtrader_id: str
-    name: str
-    set_name: str
-    rarity: str = ""
-    condition: str = "NM"
-    language: str = "English"
-    price_threshold: float = 5.0
-
-class CardResponse(BaseModel):
-    id: int
-    cardtrader_id: str
-    name: str
-    set_name: str
-    rarity: str
-    condition: str
-    language: str
-    current_price: float
-    min_price: float
-    max_price: float
-    is_monitored: bool
-    price_threshold: float
-    
-    class Config:
-        orm_mode = True
-
-class SearchResponse(BaseModel):
-    id: str
-    name: str
-    set_name: str
-    rarity: str
-
 # Routes
-@router.get("/", response_model=dict)
+@router.get("/", response_model=Dict[str, Any])
 async def root():
     """Endpoint di benvenuto"""
     return {
@@ -60,37 +26,82 @@ async def root():
         "status": "active"
     }
 
-@router.get("/cards", response_model=List[CardResponse])
+@router.get("/cards", response_model=List[Dict[str, Any]])
 async def get_cards(db: Session = Depends(get_db)):
     """Ottiene tutte le carte monitorate"""
     cards = db.query(Card).all()
-    return cards
+    return [
+        {
+            "id": card.id,
+            "cardtrader_id": card.cardtrader_id,
+            "name": card.name,
+            "set_name": card.set_name,
+            "rarity": card.rarity,
+            "condition": card.condition,
+            "language": card.language,
+            "current_price": card.current_price,
+            "min_price": card.min_price,
+            "max_price": card.max_price,
+            "is_monitored": bool(card.is_monitored),
+            "price_threshold": card.price_threshold
+        }
+        for card in cards
+    ]
 
-@router.get("/cards/monitored", response_model=List[CardResponse])
+@router.get("/cards/monitored", response_model=List[Dict[str, Any]])
 async def get_monitored_cards(db: Session = Depends(get_db)):
     """Ottiene solo le carte attualmente monitorate"""
     cards = db.query(Card).filter(Card.is_monitored.is_(True)).all()
-    return cards
+    return [
+        {
+            "id": card.id,
+            "cardtrader_id": card.cardtrader_id,
+            "name": card.name,
+            "set_name": card.set_name,
+            "rarity": card.rarity,
+            "condition": card.condition,
+            "language": card.language,
+            "current_price": card.current_price,
+            "min_price": card.min_price,
+            "max_price": card.max_price,
+            "is_monitored": bool(card.is_monitored),
+            "price_threshold": card.price_threshold
+        }
+        for card in cards
+    ]
 
-@router.post("/cards", response_model=CardResponse)
-async def add_card(card_data: CardCreate, db: Session = Depends(get_db)):
+@router.post("/cards", response_model=Dict[str, Any])
+async def add_card(card_data: Dict[str, Any], db: Session = Depends(get_db)):
     """Aggiunge una carta al monitoraggio"""
     success = monitor_service.add_card_to_monitor(
-        cardtrader_id=card_data.cardtrader_id,
-        name=card_data.name,
-        set_name=card_data.set_name,
-        rarity=card_data.rarity,
-        condition=card_data.condition,
-        language=card_data.language,
-        price_threshold=card_data.price_threshold
+        cardtrader_id=card_data.get("cardtrader_id"),
+        name=card_data.get("name"),
+        set_name=card_data.get("set_name"),
+        rarity=card_data.get("rarity", ""),
+        condition=card_data.get("condition", "NM"),
+        language=card_data.get("language", "English"),
+        price_threshold=card_data.get("price_threshold", 5.0)
     )
     
     if not success:
         raise HTTPException(status_code=400, detail="Impossibile aggiungere la carta")
     
     # Restituisci la carta appena creata
-    card = db.query(Card).filter(Card.cardtrader_id == card_data.cardtrader_id).first()
-    return card
+    card = db.query(Card).filter(Card.cardtrader_id == card_data.get("cardtrader_id")).first()
+    return {
+        "id": card.id,
+        "cardtrader_id": card.cardtrader_id,
+        "name": card.name,
+        "set_name": card.set_name,
+        "rarity": card.rarity,
+        "condition": card.condition,
+        "language": card.language,
+        "current_price": card.current_price,
+        "min_price": card.min_price,
+        "max_price": card.max_price,
+        "is_monitored": bool(card.is_monitored),
+        "price_threshold": card.price_threshold
+    }
 
 @router.delete("/cards/{card_id}")
 async def remove_card(card_id: int, db: Session = Depends(get_db)):
