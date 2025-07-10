@@ -27,10 +27,60 @@ class MonitorService:
             try:
                 offers = self.cardtrader_service.get_marketplace_offers(blueprint_id)
                 zero_offers = [o for o in offers if o.get("user", {}).get("can_sell_via_hub") and float(o["price"]) <= self.price_threshold]
+                
                 if zero_offers:
                     logger.info(f"Trovate {len(zero_offers)} offerte CardTrader Zero per blueprint {blueprint_id} sotto {self.price_threshold}€")
-                    self.notification_service.send_price_alert(blueprint_id, zero_offers)
+                    
+                    # Acquista automaticamente se abilitato
+                    if settings.AUTO_PURCHASE_ENABLED:
+                        for offer in zero_offers:
+                            self.purchase_and_notify(offer, blueprint_id)
+                    else:
+                        # Solo notifica senza acquisto
+                        self.notification_service.send_price_alert(blueprint_id, zero_offers)
                 else:
                     logger.info(f"Nessuna offerta CardTrader Zero sotto {self.price_threshold}€ per blueprint {blueprint_id}")
+                    
             except Exception as e:
-                logger.error(f"Errore nel controllo prezzi per blueprint {blueprint_id}: {e}") 
+                logger.error(f"Errore nel controllo prezzi per blueprint {blueprint_id}: {e}")
+
+    def purchase_and_notify(self, offer, blueprint_id):
+        """Acquista una carta e invia notifica"""
+        try:
+            product_id = offer.get("id")
+            price = offer.get("price")
+            seller = offer.get("user", {}).get("username", "Unknown")
+            
+            logger.info(f"Tentativo di acquisto: blueprint {blueprint_id}, prezzo {price}€, venditore {seller}")
+            
+            # Acquista la carta
+            purchase_result = self.cardtrader_service.purchase_card(product_id)
+            
+            if purchase_result["success"]:
+                logger.info(f"Acquisto completato con successo! Order ID: {purchase_result['order_id']}")
+                # Invia notifica di acquisto completato
+                self.notification_service.send_purchase_notification(
+                    blueprint_id=blueprint_id,
+                    price=price,
+                    seller=seller,
+                    order_id=purchase_result['order_id'],
+                    product_id=product_id
+                )
+            else:
+                logger.error(f"Errore nell'acquisto: {purchase_result['error']}")
+                # Invia notifica di errore nell'acquisto
+                self.notification_service.send_purchase_error_notification(
+                    blueprint_id=blueprint_id,
+                    price=price,
+                    seller=seller,
+                    error=purchase_result['error']
+                )
+                
+        except Exception as e:
+            logger.error(f"Errore nel processo di acquisto per blueprint {blueprint_id}: {e}")
+            self.notification_service.send_purchase_error_notification(
+                blueprint_id=blueprint_id,
+                price=offer.get("price"),
+                seller=offer.get("user", {}).get("username", "Unknown"),
+                error=str(e)
+            ) 
