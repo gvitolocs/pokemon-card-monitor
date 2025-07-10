@@ -5,7 +5,8 @@ Sistema semplice per monitorare i prezzi delle carte Pokemon su CardTrader Zero 
 ## ✨ Funzionalità
 
 - 🔍 **Monitoraggio automatico** dei prezzi CardTrader Zero
-- 📧 **Notifiche email** quando prezzi scendono sotto soglia
+- 📧 **Email riepilogative ogni minuto** con tutti i prezzi minimi
+- 🚨 **Notifiche immediate** quando prezzi scendono sotto soglia
 - ⏰ **Monitoraggio continuo** ogni minuto
 - 🚀 **Email di avvio** con prezzi minimi attuali
 - 🎯 **Configurazione semplice** per diverse carte
@@ -65,7 +66,13 @@ python pokemon_monitor.py --start
 - Prezzi minimi attuali per tutte le carte
 - Link diretti alle carte
 
-### Email di notifica
+### Email riepilogative (ogni minuto)
+- Prezzi minimi aggiornati per tutte le carte
+- Numero di offerte sotto soglia
+- Link diretti alle carte
+- Evidenziazione se ci sono offerte sotto soglia
+
+### Email di notifica immediata
 - Inviata quando una carta scende sotto soglia
 - Prezzo più basso trovato
 - Link alla carta

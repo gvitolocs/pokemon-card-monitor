@@ -238,10 +238,13 @@ def send_startup_email():
 
 def check_prices():
     """
-    Controlla i prezzi per tutte le carte e invia notifiche se necessario
+    Controlla i prezzi per tutte le carte e invia email riepilogativa ogni minuto
     """
     print(f"\n🕐 Controllo prezzi alle {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 60)
+    
+    # Raccogli dati per email riepilogativa
+    email_data = []
     
     for blueprint_id in BLUEPRINT_IDS:
         print(f"\n--- Blueprint ID: {blueprint_id} ---")
@@ -253,6 +256,14 @@ def check_prices():
             if offer["price"] <= PRICE_THRESHOLD
         ]
         
+        # Salva dati per email
+        email_data.append({
+            "blueprint_id": blueprint_id,
+            "min_price": prices["min_price"],
+            "min_price_zero": prices["min_price_zero"],
+            "offers_under_threshold": offers_under_threshold
+        })
+        
         if offers_under_threshold:
             lowest_price = offers_under_threshold[0]["price"]
             print(f"🚨 TROVATA OFFERTA SOTTO SOGLIA: €{lowest_price:.2f}")
@@ -261,7 +272,51 @@ def check_prices():
         else:
             print(f"✅ Nessuna offerta sotto €{PRICE_THRESHOLD:.2f}")
     
+    # Invia email riepilogativa ogni minuto
+    send_summary_email(email_data)
+    
     print("=" * 60)
+
+def send_summary_email(email_data):
+    """
+    Invia email riepilogativa con tutti i prezzi minimi
+    
+    Args:
+        email_data (list): Lista con dati prezzi per ogni blueprint
+    """
+    subject = f"📊 Riepilogo Prezzi - {datetime.now().strftime('%H:%M:%S')}"
+    
+    body = f"""
+    <h3>📊 Riepilogo Prezzi alle {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</h3>
+    <p><strong>Soglia prezzo:</strong> €{PRICE_THRESHOLD:.2f}</p>
+    <hr>
+    """
+    
+    for data in email_data:
+        blueprint_id = data["blueprint_id"]
+        min_price = data["min_price"]
+        min_price_zero = data["min_price_zero"]
+        offers_under = data["offers_under_threshold"]
+        
+        body += f"""
+        <h4>🎴 Blueprint {blueprint_id}</h4>
+        <p><strong>Prezzo minimo assoluto:</strong> {'€' + f'{min_price:.2f}' if min_price else 'Nessuna offerta'}</p>
+        <p><strong>Prezzo minimo CardTrader Zero:</strong> {'€' + f'{min_price_zero:.2f}' if min_price_zero else 'Nessuna offerta'}</p>
+        <p><strong>Offerte sotto soglia:</strong> {len(offers_under)}</p>
+        <p><a href="{get_card_link(blueprint_id)}">🔗 Link alla carta</a></p>
+        """
+        
+        if offers_under:
+            body += f"<p style='color: red; font-weight: bold;'>🚨 OFFERTE SOTTO SOGLIA TROVATE!</p>"
+        
+        body += "<hr>"
+    
+    body += f"""
+    <p><small>Monitoraggio automatico CardTrader Zero<br>
+    Controllo ogni minuto</small></p>
+    """
+    
+    send_email(subject, body)
 
 def run_continuous_monitoring():
     """
@@ -270,6 +325,7 @@ def run_continuous_monitoring():
     print("🚀 Avvio monitoraggio continuo CardTrader Zero")
     print(f"🎯 Soglia prezzo: €{PRICE_THRESHOLD:.2f}")
     print(f"📦 Carte monitorate: {len(BLUEPRINT_IDS)}")
+    print("📧 Email riepilogativa ogni minuto")
     print("⏰ Controllo ogni minuto")
     print("=" * 60)
     
