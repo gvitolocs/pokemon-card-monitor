@@ -42,7 +42,7 @@ class CardResponse(BaseModel):
     price_threshold: float
     
     class Config:
-        from_attributes = True
+        orm_mode = True
 
 class SearchResponse(BaseModel):
     id: str
