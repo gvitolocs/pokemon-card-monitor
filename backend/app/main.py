@@ -73,10 +73,14 @@ async def startup_event():
         logger.info("Scheduler avviato con successo")
         logger.info(f"Controllo prezzi programmato ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
         
-        # Invia notifica di avvio
-        logger.info("Invio notifica di avvio...")
-        notification_service.send_monitoring_started()
-        logger.info("Notifica di avvio inviata")
+        # Invia email con prezzi attuali all'avvio
+        logger.info("Invio email con prezzi attuali all'avvio...")
+        try:
+            results = monitor_service.check_card_prices()
+            notification_service.send_price_report(results)
+            logger.info("Email con prezzi inviata all'avvio")
+        except Exception as e:
+            logger.error(f"Errore nell'invio email prezzi all'avvio: {e}")
         
     except Exception as e:
         logger.error(f"Errore nell'avvio dell'applicazione: {e}")
@@ -238,6 +242,31 @@ async def restart_monitoring():
         
     except Exception as e:
         logger.error(f"Errore nel riavvio del monitoraggio: {e}")
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/v1/send-startup-email")
+async def send_startup_email():
+    """Endpoint per inviare email con prezzi all'avvio"""
+    try:
+        logger.info("Invio email con prezzi all'avvio richiesto...")
+        
+        # Esegui controllo prezzi
+        results = monitor_service.check_card_prices()
+        
+        # Invia email con i prezzi
+        success = notification_service.send_price_report(results)
+        
+        if success:
+            return {
+                "status": "success", 
+                "message": "Email con prezzi inviata all'avvio",
+                "results_count": len(results) if results else 0
+            }
+        else:
+            return {"status": "error", "message": "Errore nell'invio email"}
+        
+    except Exception as e:
+        logger.error(f"Errore nell'invio email all'avvio: {e}")
         return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
