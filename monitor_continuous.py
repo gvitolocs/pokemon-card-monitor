@@ -326,10 +326,13 @@ def monitor_and_notify():
 
 def run_continuous_monitoring():
     """Avvia il monitoraggio continuo ogni ora."""
+    # Leggi l'intervallo dalla variabile d'ambiente
+    check_interval = int(os.getenv("CHECK_INTERVAL_MINUTES", "60"))
+    
     print("🚀 Avvio monitoraggio continuo CardTrader Zero")
     print("📧 Email ogni ora con il prezzo più basso")
     print("🎯 Soglia prezzo: ≤€1.00")
-    print("⏰ Controllo ogni ora")
+    print(f"⏰ Controllo ogni {check_interval} minuti")
     print("=" * 60)
     
     # Esegui il primo controllo immediatamente
@@ -339,8 +342,8 @@ def run_continuous_monitoring():
     startup_timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     send_startup_email(initial_results, startup_timestamp)
     
-    # Programma il controllo ogni ora
-    schedule.every(1).hour.do(monitor_and_notify)
+    # Programma il controllo ogni X minuti
+    schedule.every(check_interval).minutes.do(monitor_and_notify)
     
     print("🔄 Monitoraggio attivo. Premi Ctrl+C per fermare.")
     
