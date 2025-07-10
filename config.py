@@ -10,10 +10,10 @@ Sostituisci i valori con le tue credenziali Resend:
 
 class settings:
     # Chiave API Resend (ottieni da https://resend.com/api-keys)
-    RESEND_API_KEY = "re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    RESEND_API_KEY = "***REMOVED***"
     
     # Email del mittente (deve essere verificata su Resend)
-    EMAIL_FROM = "noreply@tuodominio.com"
+    EMAIL_FROM = "onboarding@resend.dev"
     
     # Email del destinatario
-    EMAIL_TO = "tuo@email.com" 
+    EMAIL_TO = "vitologiuseppe17@gmail.com" 
