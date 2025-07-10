@@ -41,8 +41,7 @@ class CardTraderService:
             # Endpoint per completare l'ordine
             order_url = f"{self.base_url}/marketplace/orders"
             order_data = {
-                "payment_method": "cardtrader_zero",  # Usa CardTrader Zero
-                "shipping_address": settings.SHIPPING_ADDRESS if hasattr(settings, 'SHIPPING_ADDRESS') else None
+                "payment_method": "cardtrader_zero"  # Usa CardTrader Zero
             }
             
             # Completa l'ordine

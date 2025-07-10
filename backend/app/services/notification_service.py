@@ -23,10 +23,11 @@ class NotificationService:
             <p>Il sistema di monitoraggio è stato avviato con successo!</p>
             <ul>
                 <li>✅ Monitoraggio attivo per blueprint IDs: 275762, 316749</li>
-                <li>✅ Controllo ogni 60 minuti</li>
+                <li>✅ Controllo ogni 30 minuti</li>
                 <li>✅ Soglia prezzo: 1.00€</li>
                 <li>✅ Solo offerte CardTrader Zero</li>
                 <li>✅ Acquisto automatico: ABILITATO</li>
+                <li>✅ Spedizione: CardTrader Zero (magazzino)</li>
             </ul>
             <p>Riceverai notifiche quando troverà offerte o completerà acquisti.</p>
             """
@@ -90,8 +91,8 @@ class NotificationService:
             <p><strong>Venditore:</strong> {seller}</p>
             <p><strong>Order ID:</strong> {order_id}</p>
             <p><strong>Product ID:</strong> {product_id}</p>
-            <p>La carta è stata acquistata automaticamente e verrà spedita a te!</p>
-            <p>Controlla il tuo account CardTrader per i dettagli dell'ordine.</p>
+            <p>La carta è stata acquistata automaticamente e verrà inviata al magazzino CardTrader Zero!</p>
+            <p>Controlla il tuo account CardTrader per gestire la spedizione quando vuoi.</p>
             """
             
             response = resend.Emails.send({
