@@ -1,7 +1,4 @@
-import smtplib
 import logging
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from typing import Optional
 import sys
 import os
@@ -15,68 +12,40 @@ logger = logging.getLogger(__name__)
 
 class NotificationService:
     def __init__(self):
-        self.telegram_token = settings.TELEGRAM_BOT_TOKEN
-        self.telegram_chat_id = settings.TELEGRAM_CHAT_ID
+        self.resend_api_key = settings.RESEND_API_KEY
+        self.email_from = settings.EMAIL_FROM
+        self.email_to = settings.EMAIL_TO
         
-        # Email settings
-        self.smtp_server = settings.EMAIL_SMTP_SERVER
-        self.smtp_port = settings.EMAIL_SMTP_PORT
-        self.email_user = settings.EMAIL_USER
-        self.email_password = settings.EMAIL_PASSWORD
-        self.email_recipient = settings.EMAIL_RECIPIENT
-    
-    def send_telegram_message(self, message: str) -> bool:
-        """Invia un messaggio su Telegram"""
-        if not self.telegram_token or not self.telegram_chat_id:
-            logger.warning("Token Telegram o Chat ID non configurati")
-            return False
-        
-        try:
-            import requests
-            
-            url = f"https://api.telegram.org/bot{self.telegram_token}/sendMessage"
-            data = {
-                "chat_id": self.telegram_chat_id,
-                "text": message,
-                "parse_mode": "HTML"
-            }
-            
-            response = requests.post(url, data=data)
-            response.raise_for_status()
-            
-            logger.info("Messaggio Telegram inviato con successo")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Errore nell'invio messaggio Telegram: {e}")
-            return False
+        # Inizializza Resend
+        if self.resend_api_key:
+            try:
+                import resend
+                resend.api_key = self.resend_api_key
+                self.resend = resend
+                logger.info("Resend configurato correttamente")
+            except Exception as e:
+                logger.error(f"Errore nell'inizializzazione Resend: {e}")
+                self.resend = None
+        else:
+            logger.warning("API Key Resend non configurata")
+            self.resend = None
     
     def send_email(self, subject: str, message: str) -> bool:
-        """Invia un'email"""
-        if not all([self.email_user, self.email_password, self.email_recipient]):
-            logger.warning("Configurazione email incompleta")
+        """Invia un'email usando Resend"""
+        if not self.resend or not self.email_to:
+            logger.warning("Resend non configurato o destinatario mancante")
             return False
         
         try:
-            # Crea il messaggio
-            msg = MIMEMultipart()
-            msg['From'] = self.email_user
-            msg['To'] = self.email_recipient
-            msg['Subject'] = subject
+            # Invia email con Resend
+            response = self.resend.Emails.send({
+                "from": self.email_from,
+                "to": self.email_to,
+                "subject": subject,
+                "html": message
+            })
             
-            # Aggiungi il corpo del messaggio
-            msg.attach(MIMEText(message, 'html'))
-            
-            # Invia l'email
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.email_user, self.email_password)
-            
-            text = msg.as_string()
-            server.sendmail(self.email_user, self.email_recipient, text)
-            server.quit()
-            
-            logger.info("Email inviata con successo")
+            logger.info(f"Email inviata con successo: {response['id']}")
             return True
             
         except Exception as e:
@@ -98,27 +67,47 @@ class NotificationService:
         <p><strong>Risparmio:</strong> €{old_price - new_price:.2f}</p>
         """
         
-        # Invia su Telegram
-        telegram_message = f"""
-🚨 <b>Alert Prezzo Carta Pokémon</b>
-
-📋 <b>Carta:</b> {card_name}
-🎴 <b>Set:</b> {set_name}
-💰 <b>Prezzo Precedente:</b> €{old_price:.2f}
-💵 <b>Prezzo Attuale:</b> €{new_price:.2f}
-📈 <b>Variazione:</b> {percentage_change:+.1f}%
-💸 <b>Risparmio:</b> €{old_price - new_price:.2f}
-        """
-        
-        self.send_telegram_message(telegram_message)
         self.send_email(subject, message)
     
     def send_monitoring_started(self) -> None:
         """Notifica che il monitoraggio è iniziato"""
-        message = "🟢 <b>Pokemon Card Monitor</b>\n\nIl monitoraggio prezzi è attivo! 🎯"
-        self.send_telegram_message(message)
+        subject = "🟢 Pokemon Card Monitor - Avviato"
+        message = """
+        <h2>🟢 Pokemon Card Monitor</h2>
+        <p>Il monitoraggio prezzi è attivo! 🎯</p>
+        <p>Il sistema controllerà i prezzi delle carte ogni ora e ti invierà notifiche email per le offerte CardTrader Zero sotto soglia.</p>
+        """
+        self.send_email(subject, message)
     
     def send_monitoring_error(self, error: str) -> None:
         """Notifica un errore nel monitoraggio"""
-        message = f"🔴 <b>Errore Monitoraggio</b>\n\n{error}"
-        self.send_telegram_message(message) 
+        subject = "🔴 Errore Monitoraggio Pokemon Card Monitor"
+        message = f"""
+        <h2>🔴 Errore Monitoraggio</h2>
+        <p><strong>Errore:</strong> {error}</p>
+        <p>Il sistema ha riscontrato un problema durante il controllo dei prezzi.</p>
+        """
+        self.send_email(subject, message)
+    
+    def send_cardtrader_zero_alert(self, card_name: str, price: float, seller: str, 
+                                  set_name: str = "", condition: str = "N/A", 
+                                  language: str = "N/A", foil: bool = False, 
+                                  graded: bool = False, product_id: str = "") -> None:
+        """Invia un alert per offerta CardTrader Zero sotto soglia"""
+        subject = f"🚚 OFFERTA CARDTRADER ZERO: {card_name} - €{price:.2f}"
+        
+        # Messaggio Email
+        email_message = f"""
+        <h2>🚚 Nuova Offerta CardTrader Zero!</h2>
+        <p><strong>Carta:</strong> {card_name}</p>
+        <p><strong>Set:</strong> {set_name}</p>
+        <p><strong>Prezzo:</strong> €{price:.2f}</p>
+        <p><strong>Venditore:</strong> {seller}</p>
+        <p><strong>Condizione:</strong> {condition}</p>
+        <p><strong>Lingua:</strong> {language}</p>
+        <p><strong>Foil:</strong> {'Sì' if foil else 'No'}</p>
+        <p><strong>Graded:</strong> {'Sì' if graded else 'No'}</p>
+        <p><strong>Link diretto:</strong> <a href="https://www.cardtrader.com/marketplace/products/{product_id}">Vai all'inserzione</a></p>
+        """
+        
+        self.send_email(subject, email_message) 

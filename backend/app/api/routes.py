@@ -22,7 +22,7 @@ class CardCreate(BaseModel):
     cardtrader_id: str
     name: str
     set_name: str
-    rarity: Optional[str] = ""
+    rarity: str = ""
     condition: str = "NM"
     language: str = "English"
     price_threshold: float = 5.0
@@ -109,7 +109,9 @@ async def toggle_monitoring(card_id: int, db: Session = Depends(get_db)):
     if not card:
         raise HTTPException(status_code=404, detail="Carta non trovata")
     
-    card.is_monitored = not card.is_monitored
+    # Toggle del monitoraggio
+    current_status = bool(card.is_monitored)
+    card.is_monitored = not current_status
     db.commit()
     
     status = "attivato" if card.is_monitored else "disattivato"
@@ -125,10 +127,56 @@ async def search_cards(query: str, limit: int = 10):
 async def check_prices():
     """Avvia un controllo manuale dei prezzi"""
     try:
-        monitor_service.check_card_prices()
-        return {"message": "Controllo prezzi completato"}
+        result = monitor_service.check_card_prices()
+        return {
+            "message": "Controllo prezzi completato",
+            "cards_checked": result.get("cards_checked", 0),
+            "offers_found": result.get("offers_found", 0),
+            "notifications_sent": result.get("notifications_sent", 0)
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore nel controllo prezzi: {str(e)}")
+
+@router.post("/notifications/test")
+async def test_notifications():
+    """Test invio notifiche email con Resend"""
+    try:
+        from app.services.notification_service import NotificationService
+        notification_service = NotificationService()
+        
+        # Test Email con Resend
+        email_result = "N/A"
+        if notification_service.resend_api_key and notification_service.email_to:
+            try:
+                notification_service.send_email(
+                    "🧪 Test Sistema Monitoraggio Pokemon Card Monitor",
+                    """
+                    <h2>🧪 Test Sistema Monitoraggio</h2>
+                    <p>Il sistema Pokemon Card Monitor è attivo e funzionante!</p>
+                    <p><strong>Funzionalità:</strong></p>
+                    <ul>
+                        <li>✅ Monitoraggio automatico ogni ora</li>
+                        <li>✅ Solo inserzioni CardTrader Zero</li>
+                        <li>✅ Notifiche email per prezzi ≤€1.00</li>
+                        <li>✅ Uptime 24/7 con UptimeRobot</li>
+                        <li>✅ Email via Resend (gratuito)</li>
+                    </ul>
+                    <p><em>Test completato con successo!</em></p>
+                    """
+                )
+                email_result = "OK"
+            except Exception as e:
+                email_result = f"Errore: {str(e)}"
+        else:
+            email_result = "Configurazione Resend mancante"
+        
+        return {
+            "message": "Test notifiche email completato",
+            "email": email_result,
+            "note": "Sistema configurato con Resend (gratuito)"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore nel test notifiche: {str(e)}")
 
 @router.get("/health")
 async def health_check():

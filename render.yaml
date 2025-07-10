@@ -10,11 +10,23 @@ services:
         value: 3.11.7
       - key: DATABASE_URL
         value: sqlite:///./data/cards.db
-      - key: CARDTRADER_BASE_URL
-        value: https://api.cardtrader.com/api/v2
-      - key: CHECK_INTERVAL_MINUTES
-        value: 30
-      - key: PRICE_THRESHOLD_PERCENT
-        value: 5.0
+      - key: CARDTRADER_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: EMAIL_SMTP_SERVER
+        value: smtp.gmail.com
+      - key: EMAIL_SMTP_PORT
+        value: 587
+      - key: EMAIL_USERNAME
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: PRICE_CHECK_INTERVAL
+        value: 3600
+      - key: LOW_PRICE_THRESHOLD
+        value: 10.0
       - key: LOG_LEVEL
         value: INFO 

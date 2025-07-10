@@ -1,37 +1,25 @@
 import os
-from pydantic_settings import BaseSettings
-from dotenv import load_dotenv
+from typing import Optional
 
-load_dotenv()
-
-class Settings(BaseSettings):
+class Settings:
     # Database
-    DATABASE_URL: str = "sqlite:///./data/cards.db"
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./data/cards.db")
     
     # CardTrader API
-    CARDTRADER_API_KEY: str = ""
-    CARDTRADER_BASE_URL: str = "https://api.cardtrader.com/api/v2"
+    CARDTRADER_API_KEY: str = os.getenv("CARDTRADER_API_KEY", "")
+    CARDTRADER_BASE_URL: str = os.getenv("CARDTRADER_BASE_URL", "https://api.cardtrader.com/api/v2")
     
-    # Telegram
-    TELEGRAM_BOT_TOKEN: str = ""
-    TELEGRAM_CHAT_ID: str = ""
-    
-    # Email
-    EMAIL_SMTP_SERVER: str = "smtp.gmail.com"
-    EMAIL_SMTP_PORT: int = 587
-    EMAIL_USER: str = ""
-    EMAIL_PASSWORD: str = ""
-    EMAIL_RECIPIENT: str = ""
+    # Resend Email Settings
+    RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "***REMOVED***")
+    EMAIL_FROM: str = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
+    EMAIL_TO: str = os.getenv("EMAIL_TO", "vitologiuseppe17@gmail.com")
     
     # Monitoring
-    CHECK_INTERVAL_MINUTES: int = 30  # Controlla prezzi ogni 30 minuti
+    CHECK_INTERVAL_MINUTES: int = 60  # Controlla prezzi ogni 60 minuti (1 ora)
     PRICE_THRESHOLD_PERCENT: float = 5.0  # Notifica se prezzo scende del 5%
     
     # Logging
-    LOG_LEVEL: str = "INFO"
-    LOG_FILE: str = "logs/monitor.log"
-    
-    class Config:
-        env_file = ".env"
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+    LOG_FILE: str = os.getenv("LOG_FILE", "logs/monitor.log")
 
 settings = Settings() 

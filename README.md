@@ -1,115 +1,62 @@
-# Pokemon Card Monitor
+# 🎴 Pokemon Card Monitor
 
-Un sistema di monitoraggio prezzi per carte Pokémon che utilizza le API di CardTrader per tracciare i prezzi minimi e inviare notifiche via Telegram/Email.
+Sistema di monitoraggio automatico per carte Pokémon su CardTrader, specializzato in **CardTrader Zero** (spedizione consolidata).
 
-## Caratteristiche
+## 🚀 Caratteristiche
 
-- 🎯 Monitoraggio prezzi 24/7
-- 📊 Tracciamento prezzi minimi
-- 🔔 Notifiche Telegram/Email
-- 💰 Completamente gratuito
-- 🚀 Deploy automatico su Render
+- ✅ **Monitoraggio automatico** ogni ora
+- ✅ **Solo inserzioni CardTrader Zero** (`can_sell_via_hub = True`)
+- ✅ **Notifiche Telegram** in tempo reale
+- ✅ **Notifiche Email** opzionali
+- ✅ **Soglia prezzo personalizzabile** (default ≤€1.00)
+- ✅ **API REST** completa
+- ✅ **Deploy automatico** su Render
+- ✅ **Uptime 24/7** con UptimeRobot
 
-## Stack Tecnologico
+## 📋 Prerequisiti
 
-- **Backend**: Python + FastAPI
-- **Database**: SQLite
-- **Scheduler**: APScheduler
-- **Notifiche**: Telegram Bot + SMTP
-- **Hosting**: Railway (gratuito)
+- Account GitHub
+- Account Render.com (gratuito)
+- Token CardTrader (già configurato)
+- Account Resend (gratuito, 3,000 email/mese)
 
-## Setup Locale
+## 🔧 Setup Rapido
 
-1. Clona il repository
-2. Copia `env.example` in `.env` e configura le variabili
-3. Avvia l'applicazione:
-   ```bash
-   python run_local.py
-   ```
-   Oppure manualmente:
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   python -m uvicorn app.main:app --reload
-   ```
-4. Apri http://localhost:8000/docs per l'API documentation
+### 1. Deploy su Render
 
-## Deploy su Render
-
-1. Fork questo repository
+1. **Fork** questo repository su GitHub
 2. Vai su [Render.com](https://render.com) e registrati
-3. Crea un nuovo "Web Service"
+3. Clicca "New +" → "Web Service"
 4. Connetti il tuo repository GitHub
-5. Configura le variabili d'ambiente
-6. Deploy automatico!
+5. Configura:
 
-**Nota**: Render ha un limite di 15 minuti di inattività. Per mantenere l'app attiva 24/7, usa [UptimeRobot](https://uptimerobot.com) per pingare l'endpoint `/health` ogni 5 minuti.
+```bash
+# Build Command
+cd backend && pip install -r requirements.txt
 
-### Setup UptimeRobot (Gratuito)
-
-1. Vai su [uptimerobot.com](https://uptimerobot.com) e registrati
-2. Clicca "Add New Monitor"
-3. Configura:
-   - **Monitor Type**: HTTP(s)
-   - **URL**: `https://tuo-app.onrender.com/health`
-   - **Monitoring Interval**: 5 minutes
-   - **Name**: Pokemon Card Monitor
-4. Salva e l'app rimarrà attiva 24/7!
-
-## Configurazione
-
-### 1. CardTrader API
-1. Registrati su [CardTrader](https://www.cardtrader.com/)
-2. Vai nelle impostazioni del tuo account
-3. Genera una API key
-4. Aggiungi `CARDTRADER_API_KEY=your_key` nel file `.env`
-
-### 2. Telegram Bot (Raccomandato)
-1. Crea un bot con [@BotFather](https://t.me/botfather) su Telegram
-2. Ottieni il token del bot
-3. Avvia una conversazione con il bot
-4. Ottieni il tuo Chat ID da [@userinfobot](https://t.me/userinfobot)
-5. Aggiungi nel `.env`:
-   ```
-   TELEGRAM_BOT_TOKEN=your_bot_token
-   TELEGRAM_CHAT_ID=your_chat_id
-   ```
-
-### 3. Email (Opzionale)
-1. Abilita l'autenticazione a 2 fattori su Gmail
-2. Genera una password per le app
-3. Aggiungi nel `.env`:
-   ```
-   EMAIL_USER=your_email@gmail.com
-   EMAIL_PASSWORD=your_app_password
-   EMAIL_RECIPIENT=recipient@email.com
-   ```
-
-## Variabili d'ambiente
-
-Copia `env.example` in `.env` e configura:
-
+# Start Command  
+cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
+
+### 2. Variabili d'Ambiente
+
+Aggiungi queste variabili su Render:
+
+```bash
 # Database
 DATABASE_URL=sqlite:///./data/cards.db
 
-# CardTrader API
-CARDTRADER_API_KEY=your_api_key
+# CardTrader API (già configurato)
+CARDTRADER_API_KEY=***REMOVED***
 CARDTRADER_BASE_URL=https://api.cardtrader.com/api/v2
 
-# Telegram Bot
-TELEGRAM_BOT_TOKEN=your_bot_token
-TELEGRAM_CHAT_ID=your_chat_id
-
-# Email Settings
-EMAIL_SMTP_SERVER=smtp.gmail.com
-EMAIL_SMTP_PORT=587
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASSWORD=your_app_password
-EMAIL_RECIPIENT=recipient@email.com
+# Resend Email Settings (già configurato)
+RESEND_API_KEY=***REMOVED***
+EMAIL_FROM=onboarding@resend.dev
+EMAIL_TO=vitologiuseppe17@gmail.com
 
 # Monitoring Settings
-CHECK_INTERVAL_MINUTES=30
+CHECK_INTERVAL_MINUTES=60
 PRICE_THRESHOLD_PERCENT=5.0
 
 # Logging
@@ -117,52 +64,149 @@ LOG_LEVEL=INFO
 LOG_FILE=logs/monitor.log
 ```
 
-## Struttura del Progetto
+### 3. Configura Resend
 
-```
-pokemon-card-monitor/
-├── backend/
-│   ├── app/
-│   │   ├── models/          # Modelli database
-│   │   ├── services/        # Servizi (CardTrader, notifiche)
-│   │   ├── api/            # Endpoints API
-│   │   └── main.py         # Entry point
-│   ├── requirements.txt
-│   └── config.py
-├── data/
-│   └── cards.db           # Database SQLite
-├── logs/
-└── README.md
+1. **Registrati** su [Resend.com](https://resend.com) (gratuito)
+2. **Genera API Key** nelle impostazioni
+3. **Sostituisci** i valori nelle variabili d'ambiente:
+   - `RESEND_API_KEY`: La tua API Key Resend (inizia con `re_`)
+   - `EMAIL_FROM`: `noreply@resend.dev` (o il tuo dominio)
+   - `EMAIL_TO`: L'email dove ricevere le notifiche
 
-## Uso dell'API
+### 4. Setup UptimeRobot
 
-### Endpoints Principali
+1. Registrati su [UptimeRobot.com](https://uptimerobot.com)
+2. Clicca "Add New Monitor"
+3. Configura:
+   - **Monitor Type**: HTTP(s)
+   - **URL**: `https://tuo-app.onrender.com/health`
+   - **Monitoring Interval**: 5 minutes
+   - **Name**: Pokemon Card Monitor
 
-- `GET /api/v1/cards` - Lista tutte le carte
-- `GET /api/v1/cards/monitored` - Solo carte monitorate
-- `POST /api/v1/cards` - Aggiungi una carta
-- `DELETE /api/v1/cards/{id}` - Rimuovi una carta
-- `POST /api/v1/cards/{id}/toggle` - Attiva/disattiva monitoraggio
-- `GET /api/v1/search?query=charizard` - Cerca carte su CardTrader
-- `POST /api/v1/check-prices` - Controllo manuale prezzi
-- `GET /health` - Stato del servizio
+## 📱 Utilizzo
 
-### Esempio: Aggiungere una carta
+### Aggiungere Carte al Monitoraggio
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/cards" \
+# Carta 1: Prime Catcher (275762)
+curl -X POST "https://tuo-app.onrender.com/api/v1/cards" \
   -H "Content-Type: application/json" \
   -d '{
-    "cardtrader_id": "12345",
-    "name": "Charizard",
-    "set_name": "Base Set",
-    "rarity": "Holo Rare",
-    "price_threshold": 5.0
+    "cardtrader_id": "275762",
+    "name": "Prime Catcher",
+    "set_name": "Prismatic Evolutions",
+    "price_threshold": 1.0
+  }'
+
+# Carta 2: Prime Catcher (316749)
+curl -X POST "https://tuo-app.onrender.com/api/v1/cards" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "cardtrader_id": "316749",
+    "name": "Prime Catcher", 
+    "set_name": "Prismatic Evolutions",
+    "price_threshold": 1.0
   }'
 ```
 
-### Esempio: Cercare carte
+### Verificare le Carte Monitorate
 
 ```bash
-curl "http://localhost:8000/api/v1/search?query=charizard&limit=5"
-``` 
+curl https://tuo-app.onrender.com/api/v1/cards/monitored
+```
+
+### Test Manuale Controllo Prezzi
+
+```bash
+curl -X POST https://tuo-app.onrender.com/api/v1/monitor/check-prices
+```
+
+### Test Notifiche Resend
+
+```bash
+curl -X POST https://tuo-app.onrender.com/api/v1/notifications/test
+```
+
+## 🎯 Come Funziona
+
+1. **Ogni ora** il sistema controlla automaticamente i prezzi
+2. **Solo inserzioni CardTrader Zero** vengono considerate
+3. **Se trova prezzi ≤€1.00**, invia notifica email via Resend
+4. **UptimeRobot** mantiene l'app attiva 24/7
+
+## 📊 API Endpoints
+
+| Endpoint | Metodo | Descrizione |
+|----------|--------|-------------|
+| `/health` | GET | Health check |
+| `/api/v1/cards` | GET | Lista tutte le carte |
+| `/api/v1/cards/monitored` | GET | Carte monitorate |
+| `/api/v1/cards` | POST | Aggiungi carta |
+| `/api/v1/cards/{id}` | DELETE | Rimuovi carta |
+| `/api/v1/cards/{id}/toggle` | POST | Toggle monitoraggio |
+| `/api/v1/monitor/check-prices` | POST | Controllo manuale prezzi |
+| `/api/v1/notifications/test` | POST | Test notifiche |
+
+## 🔍 Monitoraggio
+
+- **Logs**: Disponibili su Render Dashboard
+- **Status**: Endpoint `/health` per verificare lo stato
+- **API Docs**: `https://tuo-app.onrender.com/docs`
+
+## 🛠️ Sviluppo Locale
+
+```bash
+# Clona il repository
+git clone https://github.com/tuo-username/pokemon-card-monitor.git
+cd pokemon-card-monitor
+
+# Installa dipendenze
+cd backend
+pip install -r requirements.txt
+
+# Avvia il server
+python -m uvicorn app.main:app --reload
+```
+
+## 📝 Configurazione
+
+Il file `backend/config.py` contiene tutte le impostazioni:
+
+```python
+# Intervallo di controllo (minuti)
+CHECK_INTERVAL_MINUTES = 60
+
+# Soglia prezzo per notifiche (euro)
+PRICE_THRESHOLD = 1.0
+
+# Logging
+LOG_LEVEL = "INFO"
+```
+
+## 🚨 Troubleshooting
+
+### App non si avvia
+- Controlla i log su Render Dashboard
+- Verifica che tutte le variabili d'ambiente siano configurate
+
+### Non ricevi notifiche
+- Verifica che l'API Key Resend sia corretta
+- Controlla che l'email destinatario sia configurata
+- Testa le notifiche con l'endpoint `/api/v1/notifications/test`
+- Controlla il dashboard Resend per errori
+
+### App si ferma dopo 15 minuti
+- UptimeRobot dovrebbe mantenerla attiva
+- Se continua, aumenta l'intervallo di UptimeRobot a 3 minuti
+
+## 📞 Supporto
+
+Se hai problemi:
+1. Controlla i log su Render
+2. Verifica le variabili d'ambiente
+3. Testa gli endpoint manualmente
+4. Controlla la documentazione API su `/docs`
+
+---
+
+**🎉 Il tuo sistema di monitoraggio CardTrader Zero è pronto!** 
