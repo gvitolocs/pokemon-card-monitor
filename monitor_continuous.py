@@ -54,6 +54,7 @@ last_check_status = "OK"
 monitoring_active = True
 
 @app.route('/')
+@app.route('/', methods=['GET', 'HEAD'])
 def health_check():
     """Endpoint per UptimeRobot health check"""
     global last_check_time, last_check_status, monitoring_active
