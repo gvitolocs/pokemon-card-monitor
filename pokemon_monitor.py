@@ -15,7 +15,7 @@ from datetime import datetime
 sys.path.append(os.path.join(os.path.dirname(__file__), 'backend'))
 
 # Token di autenticazione (aggiornato)
-TOKEN = "***REMOVED***"
+TOKEN = os.getenv("CARDTRADER_API_KEY", "***REMOVED***")
 
 # Configurazione
 BASE_URL = "https://api.cardtrader.com/api/v2"
@@ -32,8 +32,15 @@ try:
     EMAIL_TO = settings.EMAIL_TO
     EMAIL_CONFIGURED = True
 except ImportError:
-    print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
-    EMAIL_CONFIGURED = False
+    # Fallback per variabili d'ambiente (deployment)
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+    EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
+    EMAIL_TO = os.getenv("EMAIL_TO")
+    EMAIL_CONFIGURED = bool(RESEND_API_KEY and EMAIL_TO)
+    if EMAIL_CONFIGURED:
+        print(f"✅ Email configurata da variabili d'ambiente: {EMAIL_TO}")
+    else:
+        print("⚠️ Configurazione email non trovata. Le email non verranno inviate.")
 
 def get_cardtrader_zero_prices(blueprint_id, price_threshold=1.0):
     """Ottiene i prezzi CardTrader Zero e controlla se sono sotto soglia"""

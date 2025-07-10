@@ -3,8 +3,8 @@ services:
     name: pokemon-card-monitor
     env: python
     plan: free
-    buildCommand: cd backend && pip install --quiet -r requirements.txt
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install --quiet -r requirements.txt
+    startCommand: python pokemon_monitor.py --continuous
     envVars:
       - key: CARDTRADER_API_KEY
         sync: false
@@ -15,8 +15,8 @@ services:
       - key: EMAIL_TO
         sync: false
       - key: CHECK_INTERVAL_MINUTES
-        value: "60"
-      - key: PRICE_THRESHOLD_PERCENT
-        value: "5.0"
+        value: "1"
+      - key: PRICE_THRESHOLD
+        value: "1.0"
       - key: LOG_LEVEL
         value: INFO 
