@@ -3,7 +3,7 @@ services:
     name: pokemon-card-monitor
     env: python
     plan: free
-    buildCommand: cd backend && pip install -r requirements.txt
+    buildCommand: cd backend && pip install --quiet -r requirements.txt
     startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: CARDTRADER_API_KEY
