@@ -120,6 +120,56 @@ async def health_head():
     """Health check endpoint per UptimeRobot (HEAD method)"""
     return {"status": "healthy"}
 
+@app.post("/api/v1/test-email")
+async def test_email():
+    """Endpoint per testare l'invio email"""
+    try:
+        logger.info("Test invio email richiesto...")
+        success = notification_service.send_monitoring_started()
+        if success:
+            return {"status": "success", "message": "Email di test inviata"}
+        else:
+            return {"status": "error", "message": "Errore nell'invio email"}
+    except Exception as e:
+        logger.error(f"Errore nel test email: {e}")
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/v1/start-monitoring")
+async def start_monitoring():
+    """Endpoint per avviare manualmente il monitoraggio"""
+    try:
+        logger.info("Avvio manuale del monitoraggio...")
+        
+        # Avvia lo scheduler se non è già attivo
+        if not scheduler.running:
+            scheduler.start()
+            logger.info("Scheduler avviato")
+        
+        # Aggiungi il job per il controllo prezzi
+        scheduler.add_job(
+            func=monitor_service.check_card_prices,
+            trigger=IntervalTrigger(minutes=settings.CHECK_INTERVAL_MINUTES),
+            id="price_checker",
+            name="Controllo prezzi carte",
+            replace_existing=True
+        )
+        
+        logger.info(f"Controllo prezzi programmato ogni {settings.CHECK_INTERVAL_MINUTES} minuti")
+        
+        # Invia notifica di avvio
+        notification_service.send_monitoring_started()
+        
+        return {
+            "status": "success", 
+            "message": "Monitoraggio avviato",
+            "scheduler_running": scheduler.running,
+            "jobs_count": len(scheduler.get_jobs())
+        }
+        
+    except Exception as e:
+        logger.error(f"Errore nell'avvio del monitoraggio: {e}")
+        return {"status": "error", "message": str(e)}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
