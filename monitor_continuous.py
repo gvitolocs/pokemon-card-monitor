@@ -314,6 +314,92 @@ def send_startup_email(results, timestamp):
     except Exception as e:
         print(f"❌ Errore durante l'invio dell'email di avvio: {e}", flush=True)
 
+def send_hourly_summary_email(results, timestamp):
+    """Invia un'email di riepilogo ogni ora con i prezzi attuali."""
+    if not EMAIL_CONFIGURED:
+        print("⚠️ Email non configurata. Non invio l'email di riepilogo.")
+        return
+
+    try:
+        subject = f"📊 Riepilogo orario prezzi - {timestamp}"
+        
+        # Corpo email con formato migliorato
+        body = f"""
+        <h2>📊 Riepilogo Prezzi CardTrader Zero</h2>
+        <p><strong>Timestamp:</strong> {timestamp}</p>
+        <p><strong>Soglia prezzo:</strong> ≤€{PRICE_THRESHOLD:.2f}</p>
+        <hr>
+        """
+        
+        for result in results:
+            blueprint_id = result["blueprint_id"]
+            
+            # Link statico per blueprint noti
+            if blueprint_id == "275762":
+                link = "https://www.cardtrader.com/cards/prime-catcher-157-162-temporal-forces"
+                card_name = "Prime Catcher (Temporal Forces)"
+            elif blueprint_id == "316749":
+                link = "https://www.cardtrader.com/cards/prime-catcher-119-131-prismatic-evolutions"
+                card_name = "Prime Catcher (Prismatic Evolutions)"
+            else:
+                link = f"https://www.cardtrader.com/marketplace/products/{blueprint_id}"
+                card_name = f"Blueprint {blueprint_id}"
+
+            if result["lowest_price"] is not None:
+                price = result["lowest_price"]
+                seller = result["seller"]
+                
+                if result["under_threshold"]:
+                    status_icon = "🚨"
+                    status_text = "PREZZO SOTTO SOGLIA!"
+                    price_color = "color: red; font-weight: bold;"
+                else:
+                    status_icon = "✅"
+                    status_text = "Prezzo sopra soglia"
+                    price_color = "color: green;"
+                
+                body += f"""
+                <div style="margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                    <h3>{status_icon} {card_name}</h3>
+                    <p><strong>Prezzo più basso:</strong> <span style="{price_color}">€{price:.2f}</span></p>
+                    <p><strong>Venditore:</strong> {seller}</p>
+                    <p><strong>Stato:</strong> {status_text}</p>
+                    <p><a href="{link}" target="_blank">🔗 Vedi su CardTrader</a></p>
+                </div>
+                """
+            else:
+                body += f"""
+                <div style="margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; background-color: #f9f9f9;">
+                    <h3>❌ {card_name}</h3>
+                    <p><strong>Stato:</strong> Nessuna offerta CardTrader Zero disponibile</p>
+                    <p><a href="{link}" target="_blank">🔗 Vedi su CardTrader</a></p>
+                </div>
+                """
+        
+        body += """
+        <hr>
+        <p><em>Monitoraggio automatico - Controllo ogni ora</em></p>
+        """
+
+        print(f"💌 Invio email di riepilogo orario con {len(results)} blueprint", flush=True)
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
+            json={
+                "from": EMAIL_FROM,
+                "to": EMAIL_TO,
+                "subject": subject,
+                "html": body
+            },
+            timeout=30
+        )
+        if response.status_code == 200:
+            print("✅ Email di riepilogo orario inviata con successo!", flush=True)
+        else:
+            print(f"❌ Errore invio email di riepilogo: {response.status_code} - {response.text}", flush=True)
+    except Exception as e:
+        print(f"❌ Errore durante l'invio dell'email di riepilogo: {e}", flush=True)
+
 def monitor_and_notify():
     """Funzione principale per il monitoraggio e notifica."""
     global last_check_time, last_check_status
@@ -379,6 +465,9 @@ def monitor_and_notify():
     
     print("=" * 60, flush=True)
     
+    # Invia email di riepilogo ogni ora (indipendentemente dal prezzo)
+    send_hourly_summary_email(results, timestamp)
+    
     return results
 
 def log_heartbeat():
@@ -389,7 +478,7 @@ def log_heartbeat():
 def run_continuous_monitoring():
     """Avvia il monitoraggio continuo."""
     print("🚀 Avvio monitoraggio continuo CardTrader Zero", flush=True)
-    print("📧 Email con il prezzo più basso", flush=True)
+    print("📧 Email di riepilogo ogni ora + notifiche per prezzi sotto soglia", flush=True)
     print(f"🎯 Soglia prezzo: ≤€{PRICE_THRESHOLD:.2f}", flush=True)
     print(f"⏰ Controllo ogni {CHECK_INTERVAL_MINUTES} minuti", flush=True)
     print("💓 Log heartbeat ogni 1 minuto (test)", flush=True)
