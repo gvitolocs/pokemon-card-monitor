@@ -392,7 +392,7 @@ def run_continuous_monitoring():
     print("📧 Email con il prezzo più basso")
     print(f"🎯 Soglia prezzo: ≤€{PRICE_THRESHOLD:.2f}")
     print(f"⏰ Controllo ogni {CHECK_INTERVAL_MINUTES} minuti")
-    print("💓 Log heartbeat ogni 10 minuti")
+    print("💓 Log heartbeat ogni 1 minuto (test)")
     print("=" * 60)
     
     # Esegui il primo controllo immediatamente
@@ -405,8 +405,8 @@ def run_continuous_monitoring():
     # Programma il controllo prezzi ogni X minuti
     schedule.every(CHECK_INTERVAL_MINUTES).minutes.do(monitor_and_notify)
     
-    # Programma il log heartbeat ogni 10 minuti
-    schedule.every(10).minutes.do(log_heartbeat)
+    # Programma il log heartbeat ogni 1 minuto (per test)
+    schedule.every(1).minutes.do(log_heartbeat)
     
     print("🔄 Monitoraggio attivo. Premi Ctrl+C per fermare.")
     
