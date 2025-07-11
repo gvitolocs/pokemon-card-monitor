@@ -65,7 +65,7 @@ shutdown_event = threading.Event()
 
 def signal_handler(signum, frame):
     """Gestisce il segnale di shutdown"""
-    print(f"\n🛑 Ricevuto segnale {signum}, avvio shutdown...")
+    print(f"\n🛑 Ricevuto segnale {signum}, avvio shutdown...", flush=True)
     shutdown_event.set()
     global monitoring_active
     with health_lock:
@@ -229,7 +229,7 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
         <p><em>Monitoraggio automatico</em></p>
         """
 
-        print(f"💌 Invio email per {blueprint_id} - €{lowest_price:.2f} ({seller})")
+        print(f"💌 Invio email per {blueprint_id} - €{lowest_price:.2f} ({seller})", flush=True)
         
         response = requests.post(
             "https://api.resend.com/emails",
@@ -244,12 +244,12 @@ def send_notification_email(blueprint_id, lowest_price, seller, timestamp):
         )
         
         if response.status_code == 200:
-            print("✅ Email inviata con successo!")
+            print("✅ Email inviata con successo!", flush=True)
         else:
-            print(f"❌ Errore invio email: {response.status_code} - {response.text}")
+            print(f"❌ Errore invio email: {response.status_code} - {response.text}", flush=True)
             
     except Exception as e:
-        print(f"❌ Errore durante l'invio dell'email: {e}")
+        print(f"❌ Errore durante l'invio dell'email: {e}", flush=True)
 
 def send_startup_email(results, timestamp):
     """Invia un'email di avvio con i prezzi attuali in formato discorsivo."""
@@ -295,7 +295,7 @@ def send_startup_email(results, timestamp):
             body += f"  {stato}\n\n"
         body += "</pre>"
 
-        print(f"💌 Invio email di avvio con {len(results)} blueprint (formato discorsivo)")
+        print(f"💌 Invio email di avvio con {len(results)} blueprint (formato discorsivo)", flush=True)
         response = requests.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
@@ -308,11 +308,11 @@ def send_startup_email(results, timestamp):
             timeout=30
         )
         if response.status_code == 200:
-            print("✅ Email di avvio inviata con successo!")
+            print("✅ Email di avvio inviata con successo!", flush=True)
         else:
-            print(f"❌ Errore invio email di avvio: {response.status_code} - {response.text}")
+            print(f"❌ Errore invio email di avvio: {response.status_code} - {response.text}", flush=True)
     except Exception as e:
-        print(f"❌ Errore durante l'invio dell'email di avvio: {e}")
+        print(f"❌ Errore durante l'invio dell'email di avvio: {e}", flush=True)
 
 def monitor_and_notify():
     """Funzione principale per il monitoraggio e notifica."""
@@ -323,18 +323,18 @@ def monitor_and_notify():
         last_check_status = "OK"
 
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    print(f"\n🕐 Controllo prezzi alle {timestamp}")
-    print("=" * 60)
+    print(f"\n🕐 Controllo prezzi alle {timestamp}", flush=True)
+    print("=" * 60, flush=True)
     
     results = []
     
     for blueprint_id in BLUEPRINT_IDS:
-        print(f"\n🔍 Controllando Blueprint ID: {blueprint_id}")
+        print(f"\n🔍 Controllando Blueprint ID: {blueprint_id}", flush=True)
         offers = get_cardtrader_zero_prices(blueprint_id, PRICE_THRESHOLD)
         
         # Delay tra le richieste per evitare rate limiting
         if blueprint_id != BLUEPRINT_IDS[-1]:  # Non aspettare dopo l'ultimo
-            print("   ⏳ Attendo 2 secondi tra le richieste...")
+            print("   ⏳ Attendo 2 secondi tra le richieste...", flush=True)
             time.sleep(2)
         
         if offers:
@@ -342,12 +342,12 @@ def monitor_and_notify():
             lowest_price = lowest_offer["price"]
             seller = lowest_offer["seller"]
             
-            print(f"   💰 Prezzo più basso: €{lowest_price:.2f} - {seller}")
+            print(f"   💰 Prezzo più basso: €{lowest_price:.2f} - {seller}", flush=True)
             
             # Mostra le prime 3 offerte per debug
-            print(f"   📋 Prime 3 offerte CardTrader Zero:")
+            print(f"   📋 Prime 3 offerte CardTrader Zero:", flush=True)
             for i, offer in enumerate(offers[:3]):
-                print(f"      {i+1}. €{offer['price']:.2f} - {offer['seller']}")
+                print(f"      {i+1}. €{offer['price']:.2f} - {offer['seller']}", flush=True)
             
             # Invia email se il prezzo è sotto soglia
             if lowest_price <= PRICE_THRESHOLD:
@@ -360,7 +360,7 @@ def monitor_and_notify():
                 "under_threshold": lowest_price <= PRICE_THRESHOLD
             })
         else:
-            print(f"   ❌ Nessuna offerta CardTrader Zero trovata")
+            print(f"   ❌ Nessuna offerta CardTrader Zero trovata", flush=True)
             results.append({
                 "blueprint_id": blueprint_id,
                 "lowest_price": None,
@@ -369,31 +369,31 @@ def monitor_and_notify():
             })
     
     # Riepilogo
-    print(f"\n📊 RIEPILOGO:")
+    print(f"\n📊 RIEPILOGO:", flush=True)
     for result in results:
         if result["lowest_price"]:
             status = "🚨" if result["under_threshold"] else "✅"
-            print(f"   {status} Blueprint {result['blueprint_id']}: €{result['lowest_price']:.2f} - {result['seller']}")
+            print(f"   {status} Blueprint {result['blueprint_id']}: €{result['lowest_price']:.2f} - {result['seller']}", flush=True)
         else:
-            print(f"   ❌ Blueprint {result['blueprint_id']}: Nessuna offerta")
+            print(f"   ❌ Blueprint {result['blueprint_id']}: Nessuna offerta", flush=True)
     
-    print("=" * 60)
+    print("=" * 60, flush=True)
     
     return results
 
 def log_heartbeat():
-    """Log di heartbeat ogni 10 minuti per Render"""
+    """Log di heartbeat ogni 1 minuto per Render"""
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    print(f"💓 Heartbeat - {timestamp} - Monitor attivo e funzionante")
+    print(f"💓 Heartbeat - {timestamp} - Monitor attivo e funzionante", flush=True)
 
 def run_continuous_monitoring():
     """Avvia il monitoraggio continuo."""
-    print("🚀 Avvio monitoraggio continuo CardTrader Zero")
-    print("📧 Email con il prezzo più basso")
-    print(f"🎯 Soglia prezzo: ≤€{PRICE_THRESHOLD:.2f}")
-    print(f"⏰ Controllo ogni {CHECK_INTERVAL_MINUTES} minuti")
-    print("💓 Log heartbeat ogni 1 minuto (test)")
-    print("=" * 60)
+    print("🚀 Avvio monitoraggio continuo CardTrader Zero", flush=True)
+    print("📧 Email con il prezzo più basso", flush=True)
+    print(f"🎯 Soglia prezzo: ≤€{PRICE_THRESHOLD:.2f}", flush=True)
+    print(f"⏰ Controllo ogni {CHECK_INTERVAL_MINUTES} minuti", flush=True)
+    print("💓 Log heartbeat ogni 1 minuto (test)", flush=True)
+    print("=" * 60, flush=True)
     
     # Esegui il primo controllo immediatamente
     initial_results = monitor_and_notify()
