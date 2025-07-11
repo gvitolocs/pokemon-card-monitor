@@ -414,7 +414,7 @@ def run_continuous_monitoring():
     try:
         while not shutdown_event.is_set():
             schedule.run_pending()
-            time.sleep(60)  # Controlla ogni minuto se ci sono job da eseguire
+            time.sleep(30)  # Controlla ogni 30 secondi se ci sono job da eseguire
     except KeyboardInterrupt:
         print("\n⏹️ Monitoraggio fermato dall'utente")
     finally:
