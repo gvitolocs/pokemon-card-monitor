@@ -144,14 +144,15 @@ scansiona_default_getenv() {
 }
 
 # Forme di credenziale: API key tipo re_..., JWT tipo eyJ....
+# Qui -a processa anche i file binari: conta solo numero di riga, mai il contenuto.
 scansiona_forme() {
     local f="$1" hit
     while IFS= read -r hit; do
         report "$f:${hit%%:*}"
-    done < <(grep -nE 're_[A-Za-z0-9_]{20,}' -- "$f" 2>/dev/null)
+    done < <(grep -naE 're_[A-Za-z0-9_]{20,}' -- "$f" 2>/dev/null)
     while IFS= read -r hit; do
         report "$f:${hit%%:*}"
-    done < <(grep -nE 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.' -- "$f" 2>/dev/null)
+    done < <(grep -naE 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.' -- "$f" 2>/dev/null)
 }
 
 while IFS= read -r -d '' file; do

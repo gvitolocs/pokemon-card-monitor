@@ -191,6 +191,11 @@ scrivi docs/esempi.env "CARDTRADER_TOKEN=$FINTA_KEY"
 traccia
 deve_fallire "file in sottodirectory nominato con il percorso" "$FINTA_KEY" "docs/esempi.env:1"
 
+nuova_repo binario
+printf 'test\x00\x01%s\x00fine\n' "$FINTO_JWT" > "$REPO/blob.bin"
+traccia
+deve_fallire "forma JWT anche in un file binario" "$FINTO_JWT" "blob.bin:1"
+
 # ------------------------------------------------------- valori ammessi
 
 nuova_repo segnaposto
