@@ -43,7 +43,7 @@ CARDTRADER_TOKEN=your_token       # Default: token predefinito
    **Windows PowerShell:**
    ```powershell
    $env:RESEND_API_KEY="***REMOVED***"
-   $env:EMAIL_TO="vitologiuseppe17@gmail.com"
+   $env:EMAIL_TO="owner@example.com"
    ```
 
    **Windows CMD:**
