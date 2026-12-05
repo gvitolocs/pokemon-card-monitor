@@ -21,9 +21,24 @@ import signal
 # Flask app per health check
 app = Flask(__name__)
 
-# Token di autenticazione CardTrader (può essere sovrascritto da variabile d'ambiente)
-DEFAULT_TOKEN = "***REMOVED***"
-TOKEN = os.getenv("CARDTRADER_TOKEN", DEFAULT_TOKEN)
+# Credenziali: si leggono solo dalle variabili d'ambiente. I valori segnaposto usati
+# nella documentazione non sono credenziali valide.
+PLACEHOLDER_VALUES = frozenset(
+    {"your_cardtrader_token", "your_resend_api_key", "***REMOVED***"}
+)
+
+def read_credential_from_env(name):
+    """Legge una credenziale dall'ambiente. None se manca, è vuota o è un segnaposto."""
+    value = os.getenv(name, "").strip()
+    if not value or value in PLACEHOLDER_VALUES:
+        return None
+    return value
+
+# Token di autenticazione CardTrader (obbligatorio, solo da variabile d'ambiente)
+TOKEN = read_credential_from_env("CARDTRADER_TOKEN")
+if TOKEN is None:
+    print("❌ Variabile d'ambiente CARDTRADER_TOKEN mancante o vuota: impostala nell'ambiente prima di avviare il monitoraggio, nessuna richiesta verrà inviata.", flush=True)
+    sys.exit(1)
 
 # Configurazione API
 BASE_URL = "https://api.cardtrader.com/api/v2"
@@ -41,7 +56,7 @@ PRICE_THRESHOLD = float(os.getenv("PRICE_THRESHOLD", "1.0"))  # Soglia prezzo in
 CHECK_INTERVAL_MINUTES = int(os.getenv("CHECK_INTERVAL_MINUTES", "60"))  # Intervallo controlli
 
 # Configurazione email
-RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+RESEND_API_KEY = read_credential_from_env("RESEND_API_KEY")
 EMAIL_FROM = os.getenv("EMAIL_FROM", "onboarding@resend.dev")
 EMAIL_TO = os.getenv("EMAIL_TO")
 EMAIL_CONFIGURED = bool(RESEND_API_KEY and EMAIL_TO)
