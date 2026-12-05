@@ -28,7 +28,7 @@ EMAIL_TO=your_email@example.com
 EMAIL_FROM=onboarding@resend.dev  # Default
 PRICE_THRESHOLD=1.0               # Default: €1.00
 CHECK_INTERVAL_MINUTES=60         # Default: 60 minuti
-CARDTRADER_TOKEN=your_token       # Default: token predefinito
+CARDTRADER_TOKEN=your_cardtrader_token  # Obbligatoria: letta solo dall'ambiente
 ```
 
 ### Installazione Locale
@@ -42,7 +42,7 @@ CARDTRADER_TOKEN=your_token       # Default: token predefinito
 
    **Windows PowerShell:**
    ```powershell
-   $env:RESEND_API_KEY="***REMOVED***"
+   $env:RESEND_API_KEY="your_resend_api_key"
    $env:EMAIL_TO="owner@example.com"
    ```
 
@@ -69,6 +69,7 @@ CARDTRADER_TOKEN=your_token       # Default: token predefinito
 2. Connetti il repository GitHub
 3. Crea un nuovo **Web Service**
 4. Configura le variabili d'ambiente:
+   - `CARDTRADER_TOKEN`
    - `RESEND_API_KEY`
    - `EMAIL_TO`
 5. Deploy!
